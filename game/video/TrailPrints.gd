@@ -10,10 +10,18 @@ var models=[]
 func pose(t):
 	return clip.poses[clampi(t,0,clip.poses.size()-1)]
 
+# Keep the body and motor hubs in proportion on 1S aircraft. Build the
+# marker in normalized space, then scale the entire mesh in the shader.
+func marker_scale():
+	return sim.spec.wheelbase_m/.22 if sim.spec.get("whoop",false) else 1.
+
+func rotor_geometry():
+	return Vector2(sim.spec.wheelbase_m/sqrt(8.),sim.spec.prop_inches*.0127)/marker_scale()
+
 func airframe(kind):
 	var mesh=Parts.new()
-	var span=sim.spec.wheelbase_m/sqrt(8.)
-	var prop=clampf(sim.spec.prop_inches,3.5,6.)*.0127
+	var span=rotor_geometry().x
+	var prop=rotor_geometry().y
 	var dark=Color("0b1723")
 	for side in [-1.,1.]:
 		var color=A if kind==1 else B

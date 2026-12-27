@@ -24,12 +24,13 @@ uniform float visibility_scale=2.;
 uniform bool physical_size=false;
 uniform bool overlay=false;
 uniform vec2 rotor;
+uniform float marker_scale=1.;
 varying vec3 local_pos;
 void vertex() {
 	local_pos=VERTEX;
 	float d=distance(CAMERA_POSITION_WORLD,MODEL_MATRIX[3].xyz);
 	float size=physical_size?1.:min(1.5,visibility_scale*max(INSTANCE_CUSTOM.w,min(.9,d*.048)));
-	VERTEX*=smoothstep(.18,.54,d)*size;
+	VERTEX*=smoothstep(.18,.54,d)*size*marker_scale;
 }
 void fragment() {
 	float light=mix(.59,1.,abs(dot(normalize(NORMAL),normalize(VIEW))));
@@ -43,7 +44,8 @@ void fragment() {
 		var model=airframe(i+1)
 		var mat=paint.duplicate()
 		mat.render_priority=i
-		mat.set_shader_parameter("rotor",Vector2(sim.spec.wheelbase_m/sqrt(8.),clampf(sim.spec.prop_inches,3.5,6.)*.0127))
+		mat.set_shader_parameter("rotor",rotor_geometry())
+		mat.set_shader_parameter("marker_scale",marker_scale())
 		model.surface_set_material(0,mat)
 		models.append(model)
 	update_size()

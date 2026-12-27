@@ -1,5 +1,18 @@
 # Kiln FPV
 
+## Flight Pack · community build for Windows
+
+This branch extends Kiln 1.6.0. The release notes below describe the upstream game.
+
+- Press **M** and choose **07 House**. Launch at the driveway, garage, kitchen or upper landing. Fly through the gate and open front door. This free-flight map has no guided recording.
+- In **Workbench**, select a **1S Whoop**. The Meteor75 Pro II and Racing and Champion variants of the Air75 II and Air65 II use Kiln Acro. Handling is estimated. Open-prop classes retain virtual Betaflight.
+- In flight press **C** to start and finish recording. Turn back to see your line. **T** cycles both grids, paired samples, cyan, amber and hidden. The live race builder keeps T for gates. **V** changes marker size. Left/right adjust cyan and down/up adjust amber by 1 ms. Hold Shift for 5 ms. **L** opens the stock inspector. The 180-second recorder leaves input and video delay unchanged.
+- Launch with `Kiln.exe -- --low-latency` for a 240 FPS cap, lower graphics settings and 85% 3D resolution during flight. [Details and test procedure](docs/Latency.md#windows-low-latency-launch).
+
+Regenerate scenery when building. Test with a fresh isolated profile using `python -B tools/run.py $work pack --clean-path --user pack-test -- --drive --flight-pack --low-latency`.
+
+## Upstream game
+
 **Kiln FPV · Windows · 1.6.0** Fly a five-inch freestyle quad through a derelict factory, a working dock, a sandstone canyon, a city plaza, a neon skyline or a four-kilometre harbour. Dive a tower, loop a crane or build a heavier quad and try the same line. Godot 4.8 renders the six locations. Virtual Betaflight runs on a native fixed-step flight model. Handling and parts data include estimates.
 
 **[Start contributing](docs/Getting-Started.md)** · [Build on Windows](docs/Building.md) · [Design a fly-through with Python](docs/Scenery.md) · [Pilot controls](tools/Flight%20card.txt)
