@@ -74,6 +74,37 @@ display, controller response and display frame scheduling contribute their
 own timing. Kiln does not measure glass-to-glass latency or buffer rendered
 frames.
 
+## Windows low-latency launch
+
+Run a build that includes this option from its Windows game folder, or append
+`-- --low-latency` to the executable target in a shortcut.
+
+```powershell
+.\Kiln.exe -- --low-latency
+```
+
+Free flight uses a 240 FPS cap and the Low preset's shadow distance, with
+ambient occlusion, screen-space reflections and 3D multisampling disabled.
+The 3D scene renders at up to 85% of the normal linear resolution. The HUD
+keeps its usual resolution. A shorter frame gives Kiln more opportunities to
+poll the controls and update the camera. The 1 kHz simulation, arming safeguards
+and optional simulated delay use the same settings as a normal launch.
+
+The actual frame rate depends on the scene and hardware. Low-latency mode can
+increase GPU load or power use and soften 3D detail. It applies only while
+flying. Pause, menus and guided flights use your normal display settings.
+Launch the executable without the flag to fly with those settings again.
+
+To check both paths with disposable keyboard profiles, run:
+
+```powershell
+python -B tools/run.py $work drive-default --exe $exe --user drive-default-pilot --real-audio --clean-path -- --drive
+python -B tools/run.py $work drive-fast --exe $exe --user drive-fast-pilot --real-audio --clean-path -- --drive --low-latency
+```
+
+Both runs should report `KILN_DRIVE PASS`. The display lines show the active
+frame cap and 3D scale at each stage.
+
 ## Verify the exported game
 
 Use the firmware build and the `$work` and `$exe` paths from [Building](Building.md).

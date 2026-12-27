@@ -65,6 +65,8 @@ For a longer flight across the entire harbour, select Estuary Quays. **5** flies
 
 For a quick [latency comparison](docs/Latency.md), select Violet City, return to the hangar and open **Settings → Latency lab → Neon chute**. Choose **35 ms** and **Delayed FPV**. Tap **Tab** to see how much the view changes during the pull out of the dive. **L** pauses a flight for a comparison at your own moment.
 
+Windows builds with the [low-latency launch option](docs/Latency.md#windows-low-latency-launch) accept `Kiln.exe -- --low-latency` for lighter rendering and a 240 FPS cap during free flight.
+
 **[Pitch an idea](https://github.com/cjchaffin/fpv-sim/issues/new?template=idea.md)** · [Report a bug](https://github.com/cjchaffin/fpv-sim/issues/new?template=bug.md) · [Contribute with or without AI](CONTRIBUTING.md)
 
 Describe a line you want to fly or something that feels off. No code required. On Windows with Python 3 and Tk, run [Open Dashboard.cmd](outputs/Open%20Dashboard.cmd) from a checkout. GitHub activity needs a signed-in GitHub CLI. The Ideas tab saves locally. Use GitHub Issues to share suggestions publicly.
