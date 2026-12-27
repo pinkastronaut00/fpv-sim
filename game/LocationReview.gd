@@ -288,10 +288,11 @@ func test(sim):
 				check(sim.state.p.distance_to(start)<.05 and not sim.state.armed,pad[0]+" start")
 				for t in 60:sim.core.tick(.01,Vector4.ZERO,false,false)
 				for t in 15:sim.core.tick(.01,Vector4.ZERO,true,false)
-				for t in (18 if key==sim.World.HOUSE else 42):
-					sim.core.tick(.01,Vector4(0,0,0,.34),true,false)
+				for t in 42:sim.core.tick(.01,Vector4(0,0,0,.34),true,false)
 				sim.state=sim.core.telemetry()
 				check(sim.state.p.y>start.y+.2 and sim.state.armed,pad[0]+" lift")
+				if key==sim.World.HOUSE:
+					check(sim.state.contacts==0,pad[0]+" clear lift")
 				sim.lifting=true
 				sim.sampled.sticks=Vector4(0,0,0,.34)
 				var now=Time.get_ticks_usec()
