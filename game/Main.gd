@@ -36,6 +36,7 @@ const TRAIL_WORLD_PATH="res://video/TrailWorld.gd"
 var trail_clip=null
 var trail_world=null
 var trail_status=""
+var trail_dimensions=Vector2.ZERO
 var tuning=preload("res://Tuning.gd").new()
 var workshop=preload("res://Workshop.gd").new()
 var map=preload("res://Map.gd").new()
@@ -1101,7 +1102,15 @@ func _notification(what):
 			notify("Focus lost. Turtle setup canceled.")
 
 func _trail_prepare():
-	if trail_world!=null or studio==null:return
+	if studio==null:return
+	var dimensions=Vector2(spec.wheelbase_m,spec.prop_inches)
+	if trail_world!=null:
+		if dimensions==trail_dimensions:return
+		trail_world.discard()
+		trail_world.queue_free()
+		trail_world=null
+		trail_clip=null
+	trail_dimensions=dimensions
 	if not ResourceLoader.exists(TRAIL_CAPTURE_PATH) or not ResourceLoader.exists(TRAIL_WORLD_PATH):return
 	var capture_script=load(TRAIL_CAPTURE_PATH)
 	var world_script=load(TRAIL_WORLD_PATH)
@@ -1119,7 +1128,7 @@ func _trail_toggle():
 		trail_world.place()
 	else:
 		trail_world.discard()
-		trail_clip.begin(core,state.tick,5,12)
+		trail_clip.begin(core,state.tick,trail_clip.ms[0],trail_clip.ms[1])
 	_trail_refresh_status()
 
 func _trail_advance():
@@ -1132,6 +1141,8 @@ func _trail_set_spacing(a,b):
 	if trail_clip==null:return
 	trail_clip.spacing(a,b)
 	trail_world.sync()
+	_trail_refresh_status()
+	if trail_clip.poses.is_empty():notify("Cyan %d ms    /    Amber %d ms"%trail_clip.ms)
 
 func _trail_clear():
 	if trail_clip==null:return
@@ -1149,6 +1160,10 @@ func _trail_refresh_status():
 		"full":trail_status="3 min captured · recording stopped"
 		"gap":trail_status="Flight tracer stopped at the last valid pose"
 		_:trail_status=""
+	if not trail_clip.recording and not trail_clip.poses.is_empty():
+		var view=["Both","Pairs","Cyan","Amber","Hidden"][trail_world.mode]
+		var prefix={"gap":"Gap","full":"3 min"}.get(trail_clip.status,view)
+		trail_status="%s   %d / %d ms   T view   V size"%[prefix,trail_clip.ms[0],trail_clip.ms[1]]
 
 func _input(event):
 	if not deck or (not active_window and not auto_mode):return
@@ -1229,6 +1244,13 @@ func _input(event):
 			part_review.key(event)
 			return
 		if page in ["bench","compare"] and workshop.handle_key(event):return
+		if page=="flight" and trail_clip!=null and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN] and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+			var step=5 if event.shift_pressed else 1
+			if event.keycode in [KEY_LEFT,KEY_DOWN]:step=-step
+			var pair=trail_clip.ms.duplicate()
+			pair[0 if event.keycode in [KEY_LEFT,KEY_RIGHT] else 1]+=step
+			_trail_set_spacing(pair[0],pair[1])
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				if page=="flight":pause_flight()
@@ -1283,6 +1305,12 @@ func _input(event):
 				if page=="flight" and race.builder.recording_active:race.drop_gate_live()
 				elif trail_world!=null and page=="flight" and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 					trail_world.cycle()
+					_trail_refresh_status()
+			KEY_V:
+				if trail_world!=null and page=="flight" and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+					trail_clip.size_index=(trail_clip.size_index+1)%4
+					trail_world.update_size()
+					notify("Tracer size    /    "+["Small","Standard","Large","Scale"][trail_clip.size_index])
 			KEY_C:
 				if trail_clip!=null and page=="flight" and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 					_trail_toggle()
