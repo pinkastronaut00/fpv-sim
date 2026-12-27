@@ -105,7 +105,7 @@ class Checks:
     def check(self):
         for key, user, pattern, args in [
             ("Recording", "KilnDVRFixture", r"RECORDER checks=\d+ failed=0", ()),
-            ("Spots", "KilnSpotFixture", r"SPOTS stock pads=39 checks=\d+ failed=0", ()),
+            ("Spots", "KilnSpotFixture", r"SPOTS stock pads=43 checks=\d+ failed=0", ()),
             ("Ghost", "KilnGhostFixture", r"GHOST checks=\d+ failed=0", ()),
             ("Profile", "KilnProfileGuard", r"PROFILE PASS checks=\d+ cold=\d+ failures=0", ()),
             ("Retry", "KilnRetry", r"RETRY PASS \d+ checks 0 failures", ("--long", "--limits")),
