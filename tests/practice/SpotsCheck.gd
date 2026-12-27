@@ -292,7 +292,7 @@ func geometry() -> void:
 		check(not Spots.launch_position(loaded, invalid).is_finite(), "invalid CG")
 	for invalid in [null, {}, "bad", state, {"location": 0, "key": "Mesa", "p": Vector3.UP, "yaw": 0.}]:
 		check(not Spots.launch_position(invalid).is_finite(), "invalid spot")
-	for invalid in [null, -1, 6, 1., true, "Other", "../Mesa"]:
+	for invalid in [null, -1, Spots.KEYS.size(), 1., true, "Other", "../Mesa"]:
 		check(bank.project(core, invalid, state).is_empty(), "invalid site")
 	for invalid in [null, {}, 0, {"p": Vector3.UP}, {"p": Vector3.INF, "q": Quaternion.IDENTITY},
 			{"p": Vector3.UP, "q": Quaternion(0, 0, 0, 0)}, {"p": Vector3.UP, "q": Vector4.ONE},
@@ -471,7 +471,7 @@ func storage() -> void:
 	flipped[31] ^= 1
 	for malformed in [PackedByteArray(), flipped, original.slice(0, -1), original + original]:
 		check(fixture(FINAL, malformed) and bank.open(1, core, 5).is_empty(), "bad bytes")
-	for patch in [["u32", 0, 0], ["u16", 4, 2], ["u16", 6, 6], ["f64", 8, INF], ["f64", 16, -6.],
+	for patch in [["u32", 0, 0], ["u16", 4, 2], ["u16", 6, Spots.KEYS.size()], ["f64", 8, INF], ["f64", 16, -6.],
 			["f64", 8, -2005.], ["f64", 24, 2000.], ["f64", 32, NAN], ["f64", 32, PI + .01]]:
 		var body := original.slice(0, Spots.RECORD_BYTES)
 		match patch[0]:
