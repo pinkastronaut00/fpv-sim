@@ -303,8 +303,178 @@ static func make() -> Dictionary:
 			_item("b100", "100 g at CG", 100, o, o, "Isolate weight with an ideal 100 g point mass."),
 		],
 	}
+	_add_whoops(catalog)
 	for slot in catalog:
 		for item in catalog[slot]:
 			item["quantity"] = 4 if slot in ["motor", "prop"] else 1
 			item["slot"] = slot
 	return catalog
+
+
+const METEOR := "https://betafpv.com/products/meteor75-pro-ii-brushless-whoop-quadcopter"
+const AIR75 := "https://betafpv.com/products/air75-ii-brushless-whoop-quadcopter"
+const AIR65 := "https://betafpv.com/products/air65-ii-brushless-whoop-quadcopter"
+const AIO := "https://betafpv.com/products/matrix-1s-5in1-ii-brushless-flight-controller"
+const LAVA := "https://betafpv.com/products/lava-ii-1s-battery"
+
+
+static func presets() -> Array[Dictionary]:
+	return [
+		_preset("meteor75_pro_ii", "BETAFPV Meteor75 Pro II", "meteor80", "m1102_21000",
+			"gf1811", "lava580", "matrix_plug", "air_camera", "meteor_fit", 27.98, METEOR),
+		_preset("air75_race", "BETAFPV Air75 II Racing", "air75ii", "m0802_25000",
+			"gf1614", "lava480", "matrix_plug", "c03", "air75_fit", 20.9, AIR75),
+		_preset("air75_champion", "BETAFPV Air75 II Champion", "air75ii", "m0802_28000",
+			"gf1614", "lava480", "matrix_solder", "c03", "air75_champ_fit", 20.2, AIR75),
+		_preset("air65_race", "BETAFPV Air65 II Racing", "air65ii", "m0702_30000",
+			"gf1207", "lava320", "matrix_plug", "c03", "air65_fit", 17.7, AIR65),
+		_preset("air65_champion", "BETAFPV Air65 II Champion", "air65champ", "m0702_36000",
+			"gf1207", "lava320", "matrix_solder", "c03", "air65_champ_fit", 16.6, AIR65),
+	]
+
+
+static func _preset(id: String, name: String, frame: String, motor: String, prop: String, battery: String,
+		aio_board: String, camera: String, fittings: String, dry_grams: float, url: String) -> Dictionary:
+	return {
+		"id": id, "label": name, "dry_grams": dry_grams, "source_url": url,
+		"parts": {"frame": frame, "fc": aio_board, "esc": "matrix_esc12", "motor": motor, "prop": prop,
+			"battery": battery, "receiver": "matrix_elrs", "camera": camera, "vtx": "matrix_analog",
+			"antenna": "whoop_whip", "gps": "none", "action_cam": "none", "accessory": fittings,
+			"radio": "usb", "goggles": "sd_visor", "ballast": "none"},
+	}
+
+
+static func _whoop_item(id: String, name: String, grams: float, pos: Vector3, size: Vector3,
+		details: String, fields: Dictionary, url := "", specified := []) -> Dictionary:
+	fields["whoop"] = true
+	return _item(id, name, grams, pos, size, details, fields, url, specified)
+
+
+static func _whoop_frame(id: String, name: String, family: String, wheelbase: float, prop_mm: float,
+		grams: float, size: Vector3, url: String, size_listed := true) -> Dictionary:
+	var listed := ["grams", "wheelbase_m"]
+	if size_listed:
+		listed.append("size_mm")
+	return _whoop_item(id, name, grams, Vector3(0,-3,0), size,
+		"Ducted frame with a 26 × 26 mm mounting pattern. Duct clearance and drag are modeled estimates.",
+		{"airframe": family, "wheelbase_m": wheelbase * 0.001, "max_prop": prop_mm / 25.4,
+			"duct_inside_mm": prop_mm + 1.1, "mount_mm": 26.0,
+			"drag_area": Vector3(0.18 * size.z * size.y, 0.24 * size.x * size.z, 0.18 * size.x * size.y) * 1e-6},
+		url, listed)
+
+
+static func _whoop_motor(id: String, name: String, family: String, kv: float, grams: float,
+		size: Vector3, ohm: float, inertia: float, url: String, mass_listed: bool) -> Dictionary:
+	var listed := ["kv"]
+	if mass_listed:
+		listed.append("grams")
+	return _whoop_item(id, name, grams, Vector3(0,-4,0), size,
+		"1S motor. Winding resistance and rotating inertia are simulator estimates.",
+		{"airframe": family, "kv": kv, "max_cells": 1, "winding_ohm": ohm, "bell_inertia": inertia,
+			"shaft_mm": 1.5 if family == "meteor75_pro_ii" else 1.0},
+		url, listed)
+
+
+static func _whoop_prop(id: String, name: String, dia: float, pitch: float, grams: float, shaft_mm: float, url: String, pitch_confirmed := true) -> Dictionary:
+	var listed := ["prop_inches", "blades", "grams", "shaft_mm"]
+	var details := "Listed diameter, pitch, blade count and weight per propeller."
+	if pitch_confirmed:
+		listed.append("pitch_inches")
+	else:
+		details = "Listed diameter, blade count and weight. Nominal model pitch inferred from the 1811 designation."
+	return _whoop_item(id, name, grams, Vector3.ZERO, Vector3(dia, 2, dia), details,
+		{"prop_inches": dia / 25.4, "pitch_inches": pitch, "blades": 3, "shaft_mm": shaft_mm},
+		url, listed)
+
+
+static func _whoop_pack(capacity: int, grams: float, length: float, height: float, r_ohm: float) -> Dictionary:
+	return _whoop_item("lava%d" % capacity, "LAVA II 1S · %d mAh" % capacity, grams,
+		Vector3(0,-13,0), Vector3(12,height,length), "1S LiHV with BT2.0. Resistance is estimated.",
+		{"cells": 1, "capacity_mah": float(capacity), "resistance_ohm": r_ohm},
+		LAVA, ["cells", "capacity_mah", "grams"])
+
+
+static func _add_whoops(catalog: Dictionary) -> void:
+	var o := Vector3.ZERO
+	catalog.frame.append_array([
+		_whoop_frame("meteor80", "Meteor75 Pro II · 80 mm", "meteor75_pro_ii", 80, 45, 5.8,
+			Vector3(105,18,105), "https://betafpv.com/products/meteor75-pro-ii-brushless-whoop-frame", false),
+		_whoop_frame("air75ii", "Air75 II · 75 mm", "air75", 75, 40, 4.0, Vector3(99.1,16.2,99.1),
+			"https://betafpv.com/products/air75-ii-brushless-whoop-frame"),
+		_whoop_frame("air65ii", "Air65 II · 65 mm", "air65", 65, 31, 2.65, Vector3(82.6,15.1,82.6),
+			"https://betafpv.com/products/air65-ii-brushless-whoop-frame"),
+		_whoop_frame("air65champ", "Air65 Champion · 65 mm", "air65", 65, 31, 2.2, Vector3(82.6,13.2,82.6),
+			"https://betafpv.com/products/air65-champion-brushless-whoop-frame"),
+	])
+	catalog.fc.append_array([
+		_whoop_item("matrix_plug", "Matrix 1S 5IN1 II · plug-in motors", 4.13,
+			Vector3(0,-5,0), Vector3(31,5,31), "Includes ESCs, ELRS receiver and analog VTX. 26 mm mounting.",
+			{"max_cells": 1, "mount_mm": 26.0, "watts": 0.25}, AIO, ["grams", "max_cells", "mount_mm"]),
+		_whoop_item("matrix_solder", "Matrix 1S 5IN1 II · soldered motors", 3.76,
+			Vector3(0,-5,0), Vector3(31,4,31), "Includes ESCs, ELRS receiver and analog VTX. 26 mm mounting.",
+			{"max_cells": 1, "mount_mm": 26.0, "watts": 0.25}, AIO, ["grams", "max_cells", "mount_mm"]),
+	])
+	catalog.esc.append(_whoop_item("matrix_esc12", "Matrix integrated · 12 A", 0, o, o,
+		"12 A continuous and 18 A peak. Already included in the FC weight.",
+		{"esc_amps": 12.0, "max_cells": 1, "mount_mm": 26.0}, AIO, ["esc_amps", "max_cells", "mount_mm"]))
+	catalog.motor.append_array([
+		_whoop_motor("m1102_21000", "1102 · 21000 KV", "meteor75_pro_ii", 21000, 2.85,
+			Vector3(14,8,14), 0.109, 1.16e-8, "https://betafpv.com/products/1102-brushless-motors-2026", true),
+		_whoop_motor("m0802_25000", "0802 · 25000 KV", "air75", 25000, 1.89,
+			Vector3(11,7,11), 0.136, 4.1e-9, AIR75, false),
+		_whoop_motor("m0802_28000", "0802 · 28000 KV", "air75", 28000, 1.80,
+			Vector3(11,7,11), 0.114, 4.1e-9, AIR75, false),
+		_whoop_motor("m0702_30000", "0702 · 30000 KV", "air65", 30000, 1.57,
+			Vector3(10,6,10), 0.149, 3.1e-9, AIR65, false),
+		_whoop_motor("m0702_36000", "0702 · 36000 KV", "air65", 36000, 1.47,
+			Vector3(10,6,10), 0.109, 3.1e-9, AIR65, false),
+	])
+	catalog.prop.append_array([
+		_whoop_prop("gf1811", "Gemfan 1811 · 45 mm · three blade", 45, 1.1, 0.32, 1.5,
+			"https://betafpv.com/products/gemfan-1811-3-blade-propellers-1-5mm-shaft", false),
+		_whoop_prop("gf1614", "Gemfan 1614 · 40 mm · three blade", 40, 1.4, 0.24, 1.0,
+			"https://betafpv.com/products/gemfan-1614-3-blade-propellers-1-0mm-shaft"),
+		_whoop_prop("gf1207", "Gemfan 1207 · 31 mm · three blade", 31, 0.7, 0.15, 1.0,
+			"https://betafpv.com/products/gemfan-1207-3-blade-propellers-1-0mm-shaft"),
+	])
+	catalog.battery.append_array([
+		_whoop_pack(280, 6.8, 54, 6, 0.051),
+		_whoop_pack(320, 8.2, 57, 6.5, 0.045),
+		_whoop_pack(480, 12.6, 63, 8, 0.031),
+		_whoop_pack(580, 14.1, 66, 9, 0.027),
+	])
+	catalog.receiver.append(_whoop_item("matrix_elrs", "Matrix integrated · ELRS 2.4 GHz", 0, o, o,
+		"Integrated with the Matrix FC. Radio timing simulation uses the selected USB profile.", {}, AIO))
+	catalog.camera.append_array([
+		_whoop_item("air_camera", "BETAFPV Air Camera · 16:9", 1.48, Vector3(0,5,-14), Vector3(14,14,11),
+			"Manufacturer lists 173° without an axis. Virtual tilt and horizontal FOV are estimates.",
+			{"hd": false, "tilt": 20.0, "fov": 125.0, "watts": 0.25, "latency_ms": 3.0},
+			"https://betafpv.com/products/air-camera", ["grams"]),
+		_whoop_item("c03", "BETAFPV C03 · 4:3", 1.45, Vector3(0,5,-12), Vector3(14,14,11),
+			"Manufacturer lists 160° without an axis. Virtual tilt and horizontal FOV are estimates.",
+			{"hd": false, "tilt": 20.0, "fov": 120.0, "watts": 0.25, "latency_ms": 3.0},
+			"https://betafpv.com/products/c03-fpv-micro-camera", ["grams"]),
+	])
+	catalog.vtx.append(_whoop_item("matrix_analog", "Matrix integrated · analog 5.8 GHz", 0, o, o,
+		"Mass included in the FC. Simulated power draw and link delay are estimates.",
+		{"hd": false, "watts": 0.65, "latency_ms": 1.0}, AIO))
+	catalog.antenna.append(_whoop_item("whoop_whip", "Micro whip", 0.22,
+		Vector3(0,9,15), Vector3(2,24,2), "Estimated antenna mass and position.", {}))
+	for row in presets():
+		# Budget the remaining known assembled mass into canopy, wiring and fasteners.
+		var slots := ["frame", "fc", "motor", "prop", "camera", "antenna"]
+		var remaining: float = row.dry_grams
+		for slot in slots:
+			for item in catalog[slot]:
+				if item.id == row.parts[slot]:
+					remaining -= item.grams * (4.0 if slot in ["motor", "prop"] else 1.0)
+					break
+		var frame_family := ""
+		for frame in catalog.frame:
+			if frame.id == row.parts.frame:
+				frame_family = frame.airframe
+				break
+		catalog.accessory.append(_whoop_item(row.parts.accessory, "Canopy and fittings · %s" % row.label.trim_prefix("BETAFPV "),
+			remaining, Vector3(0,1,0), Vector3(27,13,30),
+			"Remaining stock dry mass attributed to canopy, wires and fasteners. Distribution estimated.",
+			{"airframe": frame_family}))

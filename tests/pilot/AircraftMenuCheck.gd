@@ -20,7 +20,7 @@ func run(suite):
 		await suite.draw_page("aircraft")
 		var screen=Rect2(Vector2.ZERO,dimensions)
 		var ids=[]
-		for cid in sim.Fleet.ORDER:ids.append("fleet/"+cid)
+		for cid in sim.Fleet.ORDER+sim.Fleet.WHOOP_ORDER:ids.append("fleet/"+cid)
 		for i in 32:ids.append("saved/"+str(i))
 		for id in ids:
 			var rect=deck.rect_for(id)
@@ -28,6 +28,8 @@ func run(suite):
 			for target in deck.targets:
 				if target[1]!=id:
 					suite.expect(not rect.intersects(target[0]),"Aircraft targets separate "+id+" / "+target[1])
+			if id.begins_with("fleet/"):
+				suite.expect(deck.label_in(sim.Fleet.short_label(id.trim_prefix("fleet/")),rect).has_area(),"Preset full label "+id)
 			if id.begins_with("saved/"):
 				var i=id.trim_prefix("saved/").to_int()
 				suite.expect(deck.label_in(frames[i].name,rect).has_area(),"Aircraft full label "+id)

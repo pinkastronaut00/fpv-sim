@@ -24,6 +24,8 @@ static func normalize(raw: Variant) -> Dictionary:
 static func spec(aircraft: Dictionary) -> Dictionary:
 	var parts = aircraft.get("parts")
 	var result := Parts.spec(parts if typeof(parts) == TYPE_DICTIONARY else {})
+	if result.get("whoop", false):
+		return result
 	var data := normalize(aircraft.get("match_data"))
 	if data.has("grams"):
 		# Assume unchanged mass distribution and scale all three principal

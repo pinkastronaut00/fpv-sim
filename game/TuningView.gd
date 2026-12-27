@@ -17,7 +17,7 @@ static func draw(d):
 	d.label("ACTIVE CONTROLLER",66,y+2,15,d.MUTED,d.MONO)
 	d.label("Betaflight" if fc.active else ("Offline" if sim.aircraft.controller=="firmware" else "Kiln Acro"),65,y+46,42,d.WHITE,d.TITLE)
 	d.label("2025.12   /   SimITL" if fc.active else ("Check this aircraft’s save." if sim.aircraft.controller=="firmware" else "Actual Rates · Separate from Betaflight"),67,y+82,19,d.MUTED)
-	d.button(66,y+109,372,47,"controller","Switch to Kiln Acro" if sim.aircraft.controller=="firmware" else "Switch to Betaflight",false,fc.port!=0 or not fc.available)
+	d.button(66,y+109,372,47,"controller","Switch to Kiln Acro" if sim.aircraft.controller=="firmware" else "Switch to Betaflight",false,fc.port!=0 or not fc.available or sim.spec.get("whoop",false))
 	d.line(66,y+181,438,y+181)
 	var labels=["Setup","Receiver","Rates","PID gains","Modes","Motors & ESC","OSD","Battery","Presets & CLI","App link"]
 	for i in t.TABS.size():

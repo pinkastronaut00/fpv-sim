@@ -103,6 +103,15 @@ struct Config {
     double initialSoc{1.0};
     bool infiniteBattery{};
     bool propsOut{};
+    bool whoop{};
+    double thrustScale{1.0}, loadScale{1.0};
+    double partialDriveEfficiency{0.94}, partialDriveKnee{};
+
+    double ductRadius() const { return whoop ? propInches*.0127+.0018 : 0.; }
+    double skidDepth() const { return whoop ? ductRadius()+.002 : .065; }
+    double padOffset() const {
+        return whoop ? skidDepth()+cg.y+.007 : .072+(std::max)(0.,cg.y);
+    }
     bool groundEffect{true}, propwash{true};
     bool xing5140Fit{};                       // specific 24 V motor/prop test pairing only
 
@@ -176,7 +185,7 @@ public:
         const double f = state.soc;
         const double cell = f < 0.10 ? 3.25 + 3.5*f : f < 0.80 ? 3.60 + (f-0.10)*0.45
                                                           : 3.915 + (f-0.80)*1.425;
-        return cell * config.cells;
+        return (cell + (config.whoop ? .15*f : 0.)) * config.cells;
     }
 
     // Host applies contact impulse to velocity and position after its sweep.
@@ -229,11 +238,18 @@ public:
     double hoverThrottle() const {
         const Prop p(config);
         const double n = std::sqrt(config.massKg * gravity / (4*p.kT));
-        const double amps = (p.load(n) + friction(n)) / p.ktMotor;
+        const double amps = (p.load(n) + p.friction(n)) / p.ktMotor;
         const double needed = 60*n/config.kv + amps*config.windingOhm;
         const double watts = 4*amps*needed/escEfficiency + config.avionicsWatts;
         const double v = openCircuit();
-        const double bus = 0.5 * (v + std::sqrt((std::max)(0.0, v*v - 4*watts*config.resistanceOhm)));
+        auto busFor = [&](double draw) {
+            return 0.5 * (v + std::sqrt((std::max)(0.0, v*v - 4*draw*config.resistanceOhm)));
+        };
+        double bus = busFor(watts);
+        if (config.whoop) {
+            for (int i=0; i<6; ++i)
+                bus = busFor(4*amps*needed/driveEfficiency(needed/bus) + config.avionicsWatts);
+        }
         const double command = config.xing5140Fit ? Bench5140::command(needed/bus) : needed/bus;
         return unit((command - config.idle) / (1 - config.idle));
     }
@@ -297,7 +313,8 @@ private:
         const double airspeed = air.length();
         for (int i = 0; i < 3; ++i) {
             force[i] = -0.5*c.airDensity*c.dragArea[i]*airspeed*air[i];
-            torque[i] = -(0.0007 + 0.00009*std::abs(s.omega[i]))*s.omega[i];
+            const double damping = c.whoop ? c.inertia[i]/Vec3{.00170,.00295,.00145}[i] : 1.;
+            torque[i] = -damping*(0.0007 + 0.00009*std::abs(s.omega[i]))*s.omega[i];
         }
         double spinMomentum = 0;
         for (int i = 0; i < 4; ++i) {
@@ -307,7 +324,7 @@ private:
             const double axial = s.reversing ? -inflow.y : inflow.y;
             const double advance = bounded(axial /
                 (n0*(axial > 0 ? p.axialLength : p.diameter) + 1.0), -0.55, 1.1);
-            const double load = p.load(n0)*(1 - 0.46*advance) + friction(n0);
+            const double load = p.load(n0)*(1 - 0.46*advance) + p.friction(n0);
             const double drive = p.ktMotor*s.phaseA[i];
             const double n1 = (std::max)(0.0, n0 + dt*(drive - load)/(2*pi*c.rotorInertia));
             const double n = 0.5*(n0+n1);
@@ -324,7 +341,7 @@ private:
             torque += arm.cross(rotorForce);
             // Stator reaction includes rotor acceleration and prop loading, exactly once.
             const double direction = spin(i);
-            torque.y -= direction*(drive - friction(n0));
+            torque.y -= direction*(drive - p.friction(n0));
             spinMomentum += direction*2*pi*c.rotorInertia*n;
         }
         // Midpoint Euler equations limit energy drift during combined-axis tumbles.
@@ -394,7 +411,7 @@ private:
         }
     };
     struct Prop {
-        double diameter, axialLength, lateral, kT, kQ, ktMotor;
+        double diameter, axialLength, lateral, kT, kQ, ktMotor, bearingDrag;
         bool fitted;
         explicit Prop(const Config& c) {
             diameter = 0.0254*c.propInches;
@@ -412,16 +429,21 @@ private:
             kT = scale * (fitted ? Bench5140::ct : 0.147*(0.48 + 0.52*ratio));
             kQ = scale * diameter / (2*pi) * (fitted ? 1.0 : 0.082*(0.15 + 0.85*ratio));
             ktMotor = 60/(2*pi*c.kv);
+            if (c.whoop) {
+                kT *= c.thrustScale;
+                kQ *= c.loadScale;
+            }
+            bearingDrag = .000007 * (c.whoop ? size*size*size : 1.);
         }
         double load(double n) const {
             if (!fitted) return kQ*n*n;
             using P = Bench5140::Point;
             return kQ*n*n*Bench5140::interpolate(n, &P::rps, &P::cp);
         }
+        double friction(double n) const { return bearingDrag*n; }
     };
-    static double friction(double n) { return 0.000007*n; }
     double spin(int i) const {
-        return ((i == 1 || i == 2) != (config.propsOut != state.reversing)) ? 1.0 : -1.0;
+        return ((i == 1 || i == 2) != config.propsOut) ? 1.0 : -1.0;
     }
     Vec3 windAtTick(const Environment& env) const {
         if (env.turbulence <= 0) return env.wind;
@@ -466,11 +488,15 @@ private:
         // bias. No command here references world up or the current attitude.
         const double trim = base*(0.52 + 0.12*base)/(0.3535533905932738*c.wheelbaseM);
         const double ff = 0.00086*std::sqrt(scale);
-        const double a = -trim*c.cg.x + ff*demand.x +
-                         scale*(0.026*error.x - 0.00040*s.filteredSlope.x) + s.integral.x;
-        const double b = trim*c.cg.z + ff*demand.y +
-                         scale*(0.028*error.y - 0.00044*s.filteredSlope.y) + s.integral.y;
-        const double y = 0.31*error.z + 0.0038*demand.z + s.integral.z;
+        // A ducted 1S airframe reaches rate setpoints with smaller mixer
+        // differences. Reduce the yaw correction separately from cyclic.
+        const double cyclic = c.whoop ? .53 : 1.;
+        const double yaw = c.whoop ? .36 : 1.;
+        const double a = -trim*c.cg.x + cyclic*(ff*demand.x +
+                         scale*(0.026*error.x - 0.00040*s.filteredSlope.x)) + s.integral.x;
+        const double b = trim*c.cg.z + cyclic*(ff*demand.y +
+                         scale*(0.028*error.y - 0.00044*s.filteredSlope.y)) + s.integral.y;
+        const double y = yaw*(0.31*error.z + 0.0038*demand.z) + s.integral.z;
 
         double lo = 0, hi = 0;
         Motors mix{};
@@ -486,10 +512,26 @@ private:
         for (int i = 0; i < 4; ++i) s.motor[i] = unit(collective + k*mix[i]);
         for (int i = 0; i < 3; ++i) {
             if (k == 1 || s.integral[i]*error[i] < 0) {
-                const double gain = i == 2 ? 1.85 : 0.14*scale/(1 + sq(0.08*s.filteredSlope[i]));
+                const double gain = i == 2 ? yaw*1.85 : cyclic*0.14*scale/(1 + sq(0.08*s.filteredSlope[i]));
                 s.integral[i] = bounded(s.integral[i] + gain*bounded(error[i], -0.60, 0.60)*dt, -0.12, 0.12);
             }
         }
+    }
+
+    // Lump accessory outside the drivetrain. The 1S drive uses an empirical
+    // part-load loss curve for omitted motor and commutation effects, blending
+    // into the existing full-drive efficiency at bench throttle.
+    double driveEfficiency(double duty) const {
+        if (!config.whoop) return escEfficiency;
+        double blend = unit(duty);
+        if (config.partialDriveKnee > 0.) {
+            // Larger stators recover from the fitted low-duty loss region
+            // before reaching the high-load part common to all the drives.
+            blend = unit((duty-config.partialDriveKnee)/.34);
+            blend = blend*blend*(3.-2.*blend);
+        }
+        return config.partialDriveEfficiency +
+               (escEfficiency-config.partialDriveEfficiency)*blend;
     }
 
     // Solve the Thevenin pack and all four current-limited drives at the same voltage.
@@ -521,16 +563,17 @@ private:
             double slope = 0;
             for (int i = 0; i < 4; ++i) {
                 const double d = s.duty[i];
+                const double efficiency = driveEfficiency(d);
                 const double phase = (d*bus - emf[i])*conductance[i];
                 s.phaseA[i] = powered ? bounded(phase, -0.55*limit[i], limit[i]) : 0;
                 if (s.phaseA[i] > 0) {
                     if (phase < limit[i]) {
-                        amps += d*s.phaseA[i]/escEfficiency;
-                        slope += d*d*conductance[i]/escEfficiency;
+                        amps += d*s.phaseA[i]/efficiency;
+                        slope += d*d*conductance[i]/efficiency;
                     } else {
                         // While current-limiting, effective duty is lower than the
                         // requested duty. Account only for delivered electrical power.
-                        const double clampedA = (emf[i] + limit[i]/conductance[i])*limit[i]/(bus*escEfficiency);
+                        const double clampedA = (emf[i] + limit[i]/conductance[i])*limit[i]/(bus*efficiency);
                         amps += clampedA;
                         slope -= clampedA/bus;
                     }

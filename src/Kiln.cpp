@@ -13,6 +13,7 @@
 #include <optional>
 #include <utility>
 #include "flight/Flight.hpp"
+#include "flight/Whoop.hpp"
 #include "world/Collision.hpp"
 #include "Sound.hpp"
 #include "FlightHistory.hpp"
@@ -151,7 +152,9 @@ public:
     }
     void configure(const Dictionary& d){
         rest.reset(false);
-        auto& c=craft.config;c=flight::Config{};
+        const bool whoop=bool(d.get("whoop",false));
+        const auto id=String(d.get("craft_id","")).utf8();
+        auto& c=craft.config;c=whoop ? flight::whoopDefaults(id.get_data()) : flight::Config{};
         auto num=[&](const char* key,double base,double lo,double hi){
             auto value=double(d.get(key,base));return std::isfinite(value)?std::clamp(value,lo,hi):base;
         };
@@ -160,21 +163,35 @@ public:
             for(int i=0;i<3;i++)value[i]=std::isfinite(value[i])?std::clamp(value[i],lo,hi):base[i];
             return value;
         };
-        c.massKg=num("mass_kg",c.massKg,.10,2.5);
-        c.cg=v("cg",{},-.08,.08);c.inertia=v("inertia",c.inertia,.00005,.05);
-        c.dragArea=v("drag_area",c.dragArea,.001,.20);
-        c.wheelbaseM=num("wheelbase_m",c.wheelbaseM,.10,.40);
-        c.kv=num("kv",c.kv,800,5500);
-        c.propInches=num("prop_inches",c.propInches,2.5,8.);
-        c.pitchInches=num("pitch_inches",c.pitchInches,1.5,6.);
-        c.blades=int(num("blades",c.blades,2.,5.));c.cells=int(num("cells",c.cells,4.,6.));
-        c.capacityMah=num("capacity_mah",c.capacityMah,300,6000);
-        c.resistanceOhm=num("resistance_ohm",c.resistanceOhm,.003,.25);
-        c.escAmps=num("esc_amps",c.escAmps,15,100);
-        c.windingOhm=num("winding_ohm",c.windingOhm,.04,.6);
-        c.rotorInertia=num("rotor_inertia",c.rotorInertia,1e-7,6e-5);
-        c.avionicsWatts=num("avionics_watts",c.avionicsWatts,0,40);
-        c.xing5140Fit=bool(d.get("xing_5140_fit",false));
+        if (whoop) {
+            const double referenceCapacity=c.capacityMah;
+            c.massKg=num("mass_kg",c.massKg,.014,.085);
+            c.cg=v("cg",c.cg,-.014,.014);
+            c.wheelbaseM=num("wheelbase_m",c.wheelbaseM,.055,.11);
+            c.kv=num("kv",c.kv,14000,45000);
+            c.propInches=num("prop_inches",c.propInches,1.,2.2);
+            c.pitchInches=num("pitch_inches",c.pitchInches,.4,2.2);
+            c.blades=int(num("blades",c.blades,2.,5.));
+            c.capacityMah=num("capacity_mah",c.capacityMah,180,900);
+            c.escAmps=num("esc_amps",c.escAmps,3,18);
+            flight::whoopScale(c,referenceCapacity);
+        } else {
+            c.massKg=num("mass_kg",c.massKg,.10,2.5);
+            c.cg=v("cg",{},-.08,.08);c.inertia=v("inertia",c.inertia,.00005,.05);
+            c.dragArea=v("drag_area",c.dragArea,.001,.20);
+            c.wheelbaseM=num("wheelbase_m",c.wheelbaseM,.10,.40);
+            c.kv=num("kv",c.kv,800,5500);
+            c.propInches=num("prop_inches",c.propInches,2.5,8.);
+            c.pitchInches=num("pitch_inches",c.pitchInches,1.5,6.);
+            c.blades=int(num("blades",c.blades,2.,5.));c.cells=int(num("cells",c.cells,4.,6.));
+            c.capacityMah=num("capacity_mah",c.capacityMah,300,6000);
+            c.resistanceOhm=num("resistance_ohm",c.resistanceOhm,.003,.25);
+            c.escAmps=num("esc_amps",c.escAmps,15,100);
+            c.windingOhm=num("winding_ohm",c.windingOhm,.04,.6);
+            c.rotorInertia=num("rotor_inertia",c.rotorInertia,1e-7,6e-5);
+            c.avionicsWatts=num("avionics_watts",c.avionicsWatts,0,40);
+            c.xing5140Fit=bool(d.get("xing_5140_fit",false));
+        }
         c.initialSoc=num("soc",c.initialSoc,.01,1.);
         const Variant infinite=d.get("infinite_battery",false);
         c.infiniteBattery=infinite.get_type()==Variant::BOOL && bool(infinite);
@@ -409,6 +426,10 @@ public:
         if(bf_active)d["modes"]=int(brain.modes & 3);
         #endif
         d["drive"]=view(drives);
+        d["pad_offset"]=craft.config.padOffset();
+        d["cells"]=craft.config.cells;
+        d["mass_kg"]=craft.config.massKg;
+        d["duct_radius_m"]=craft.config.ductRadius();
         return d;
     }
     #include "Firmware.inc"

@@ -103,11 +103,13 @@ func reset_live(keep_spot: bool) -> bool:
 
 
 func begin(pad):
-	var spawn: Vector3 = sim.site.point(pad,2)+Vector3.UP*maxf(0.,sim.spec.cg.y)
+	var spawn: Vector3 = sim.launch_position(sim.site.point(pad,2))
 	var yaw := deg_to_rad(float(pad[5]))
 	_pad = pad[0]
 	if not spot.is_empty():
 		spawn = Spots.launch_position(spot,sim.spec.cg)
+		if sim.spec.get("whoop",false):
+			spawn.y += float(sim.core.telemetry().pad_offset)-.072-sim.spec.cg.y
 		yaw = spot.yaw
 		_pad = ""
 	if not sim.core.reset_practice(spawn,yaw):
