@@ -6,10 +6,15 @@ const Inspect=preload("res://Inspection.gd")
 static func exercise(g):
 	var bad=[]
 	g.action("keys")
+	Driver.press(KEY_B)
 	for key in g.Fleet.WHOOP_ORDER:
-		g.select_fleet(key)
+		Driver.press(KEY_B)
+		if key==g.Fleet.WHOOP_ORDER[0]:
+			await Inspect.grab(g,g.out_dir,"aircraft-list")
+		g.action("fleet/"+key)
 		if not g.spec.get("whoop",false) or g.aircraft.class_id!=key:
 			bad.append(key)
+	Driver.press(KEY_ESCAPE)
 	Driver.press(KEY_M)
 	g.select_location(g.World.KEYS.find("House"))
 	await g.get_tree().process_frame

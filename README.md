@@ -5,7 +5,7 @@
 This branch extends Kiln 1.6.0. The release notes below describe the upstream game.
 
 - Press **M** and choose **07 House**. Launch at the driveway, garage, kitchen or upper landing. Fly through the gate and open front door. This free-flight map has no guided recording.
-- In **Workbench**, select a **1S Whoop**. The Meteor75 Pro II and Racing and Champion variants of the Air75 II and Air65 II use Kiln Acro. Handling is estimated. Open-prop classes retain virtual Betaflight.
+- In **Workbench → List & presets** (press **B** twice from the hangar), select a **1S Whoop**. The Meteor75 Pro II and Racing and Champion variants of the Air75 II and Air65 II use Kiln Acro. Handling is estimated. Open-prop classes retain virtual Betaflight.
 - In flight press **C** to start and finish recording. Turn back to see your line. **T** cycles both grids, paired samples, cyan, amber and hidden. The live race builder keeps T for gates. **V** changes marker size. Left/right adjust cyan and down/up adjust amber by 1 ms. Hold Shift for 5 ms. **L** opens the stock inspector. The 180-second recorder leaves input and video delay unchanged.
 - Launch with `Kiln.exe -- --low-latency` for a 240 FPS cap, lower graphics settings and 85% 3D resolution during flight. [Details and test procedure](docs/Latency.md#windows-low-latency-launch).
 
