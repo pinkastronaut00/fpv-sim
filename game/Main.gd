@@ -321,6 +321,8 @@ func _ready():
 		await preload("res://LocationReview.gd").new().test(self)
 	elif "--tour" in args:
 		await tour()
+	elif "--drive" in args and "--flight-pack" in args:
+		await preload("res://PackTest.gd").exercise(self)
 	elif "--drive" in args:
 		await preload("res://PilotTest.gd").exercise(self)
 	elif "--app-session" in args and auto_mode:
