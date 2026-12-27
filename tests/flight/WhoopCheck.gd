@@ -43,6 +43,8 @@ func _initialize() -> void:
 		expect(spec.compatible and spec.whoop and not spec.hd and spec.cells == 1, id + " compatible 1S analog assembly")
 		expect(absf(spec.grams - MASS[i]) < .001 and spec.kv == KV[i] and spec.capacity_mah == PACK[i], id + " distinct fitted configuration")
 		expect(Fleet.detect_class(spec) == id, id + " detects fitted class")
+		expect(Parts.options("frame", true).any(func(row): return row.id == parts.frame), id + " frame available in whoop Workbench")
+		expect(not Parts.options("frame").any(func(row): return row.id == parts.frame), id + " frame excluded from legacy pad envelopes")
 		expect(not Parts.preview(parts, "battery", "p4s750").compatible, id + " rejects open-prop battery")
 		expect(profiles.begin_class(id) and profiles.commit_copy(), id + " save stock build")
 		expect(profiles.active().controller == "acro", id + " uses the simulated 1S controller")
