@@ -25,6 +25,8 @@ var stick_menu=StickMenu.new()
 var aux_position=1000
 const VOLUMES=[0,15,30,45,60,75,90,100]
 const CAPS=[60,90,120,144,165,240,0]
+const LOW_LATENCY_CAP=240
+const LOW_LATENCY_SCALE=.85
 const WINDS=[0.,2.,5.,9.]
 var saves=Profiles.new()
 var copy_error=""
@@ -88,6 +90,8 @@ var osd_first_tick=0
 var note=""
 var note_until=0
 var headless=false
+var low_latency=false
+var normal_render_scale=1.
 var auto_mode=false
 var scripted_keys={}
 var active_window=true
@@ -109,6 +113,8 @@ var flight_clock=0.
 
 func _ready():
 	headless=DisplayServer.get_name()=="headless"
+	low_latency=not headless and OS.get_name()=="Windows" and "--low-latency" in args
+	if low_latency:normal_render_scale=get_viewport().scaling_3d_scale
 	var practice_test=preload("res://practice/PracticeTest.gd").new() if "--test-practice" in args else null
 	if practice_test and not practice_test.approved(self):
 		set_process(false)
@@ -600,17 +606,24 @@ func light_setting() -> int:
 	return review_light if review_light>=0 else pilot.get("daylight",0)
 
 func apply_display():
-	Engine.max_fps=pilot.limit
+	Day.set_light(site,light_setting())
+	apply_render_settings()
+	player.volume_db=linear_to_db(maxf(.0001,pilot.volume*.01))
+
+func apply_render_settings():
+	var fast_flight:bool=low_latency and page=="flight"
+	var quality:int=0 if fast_flight else pilot.quality
+	Engine.max_fps=LOW_LATENCY_CAP if fast_flight else pilot.limit
 	# A review may share a desktop with other GPU work. Static tests and
 	# fixed-time capture can run slowly without altering the pilot settings.
 	if auto_mode and "--quiet-capture" in args and "--benchmark" not in args and "--drive" not in args:
 		Engine.max_fps=24 if "--app-session" in args else 10
-	site.sun.directional_shadow_max_distance=[92.,156.,230.][pilot.quality]
-	site.env.ssao_enabled=pilot.quality>0
-	Day.set_light(site,light_setting())
-	site.env.ssr_enabled=pilot.quality>0 and World.KEYS[location] in ["Tideway","Estuary"]
-	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][pilot.quality]
-	player.volume_db=linear_to_db(maxf(.0001,pilot.volume*.01))
+	site.sun.directional_shadow_max_distance=[92.,156.,230.][quality]
+	site.env.ssao_enabled=quality>0
+	site.env.ssr_enabled=quality>0 and World.KEYS[location] in ["Tideway","Estuary"]
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][quality]
+	if low_latency:
+		get_viewport().scaling_3d_scale=minf(normal_render_scale,LOW_LATENCY_SCALE) if fast_flight else normal_render_scale
 
 func _setup_audio():
 	player=AudioStreamPlayer.new()
@@ -696,6 +709,7 @@ func navigate(next):
 		if rx.get("turtle_pending",false):update_radio("turtle_cancel")
 		if rx.calibrating or rx.get("checking",false) or rx.get("checked",false) or rx.get("center_hint","")!="":update_radio("cancel")
 	page=next
+	if low_latency and (was=="flight")!=(next=="flight"):apply_render_settings()
 	if next=="fc":tuning.enter()
 	if next=="map":map.open()
 	if next in ["home","bench"] and was in ["flight","pause","options"]:

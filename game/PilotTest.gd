@@ -39,14 +39,30 @@ static func pause_and_save(g,tag:String,bad:Array):
 		print("SHOT ",tag," ",frame.get_size()," ",code)
 		if code!=OK:bad.append(tag+" image")
 
+static func check_display(g,stage:String,cap:int,quality:int,scale:float,bad:Array):
+	var fast:bool=g.page=="flight" and OS.get_name()=="Windows" and not g.headless and "--low-latency" in g.args
+	var expected_quality:int=0 if fast else quality
+	var expected_msaa:int=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][expected_quality]
+	var view:Viewport=g.get_viewport()
+	if Engine.max_fps!=(240 if fast else cap) or not is_equal_approx(view.scaling_3d_scale,minf(scale,.85) if fast else scale):
+		bad.append(stage+" cap and scale")
+	if view.msaa_3d!=expected_msaa or g.site.env.ssao_enabled!=(expected_quality>0):
+		bad.append(stage+" render quality")
+	print("DRIVE display ",stage," cap=",Engine.max_fps," scale=",view.scaling_3d_scale)
+
 static func exercise(g):
 	var bad=[]
+	var cap:int=g.pilot.limit
+	var quality:int=g.pilot.quality
+	var scale:float=g.get_viewport().scaling_3d_scale
+	check_display(g,"hangar",cap,quality,scale,bad)
 	await Inspect.grab(g,g.out_dir,"hangar")
 	if g.page!="home":bad.append("home")
 	g.action("keys")
 	press(KEY_ENTER)
 	await g.get_tree().process_frame
 	if g.page!="flight":bad.append("launch")
+	check_display(g,"launch",cap,quality,scale,bad)
 	await wait_sim(g,550)
 	if not g.sampled.ready:bad.append("ready")
 	press(KEY_F)
@@ -69,6 +85,7 @@ static func exercise(g):
 	print("Steady audio skipped ",g.playback.get_skips()-lift_start_skips," buffers at ",g.player.stream.mix_rate," Hz")
 	print("Timing ",Engine.get_process_frames()-frames," frames in ",Time.get_ticks_usec()-at," us. ",g.state.drops," drops ",g.profile)
 	await pause_and_save(g,"airborne",bad)
+	check_display(g,"pause",cap,quality,scale,bad)
 	await g.get_tree().process_frame
 	var held=g.state.tick
 	await g.get_tree().create_timer(.1).timeout
@@ -76,6 +93,7 @@ static func exercise(g):
 	press(KEY_ENTER)
 	await g.get_tree().create_timer(.38).timeout
 	if g.page!="flight" or g.state.tick!=held or not g.sampled.ready:bad.append("resume interlock")
+	check_display(g,"resume",cap,quality,scale,bad)
 	if g.player.playing:bad.append("audio during hold")
 	press(KEY_F)
 	await wait_sim(g,100)
@@ -105,5 +123,9 @@ static func exercise(g):
 	g.action("back")
 	if g.page!="home":bad.append("menu")
 	if g.site.failures.size():bad.append("map")
+	check_display(g,"return",cap,quality,scale,bad)
+	var saved=preload("res://Profiles.gd").new()
+	if not saved.restore() or saved.global_settings.limit!=cap or saved.global_settings.quality!=quality:
+		bad.append("persisted display settings")
 	print("KILN_DRIVE ","PASS" if bad.is_empty() else str(bad))
 	g.get_tree().quit(0 if bad.is_empty() else 4)
