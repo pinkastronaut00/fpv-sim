@@ -27,7 +27,7 @@ func open(host,key,id,origin="bench"):
 
 func select_slot(key,id):
 	slot=key
-	options=Parts.options(slot)
+	options=Parts.options(slot,fitted.get("whoop",false))
 	for n in options.size():
 		if options[n].id==id:
 			select(n)

@@ -142,7 +142,7 @@ func _read(path:String):
 		a.tilt=clampi(str(entry.get("tilt",25)).to_int(),0,60)
 		a.fov=clampi(str(entry.get("fov",118)).to_int(),75,150)
 		if typeof(entry.get("optics"))==TYPE_DICTIONARY:
-			for item in Parts.options("camera"):
+			for item in Parts.options("camera", Parts.part("frame", a.parts.frame).get("whoop", false)):
 				var saved=Kit.lens_pair(entry.optics.get(item.id))
 				if not saved.is_empty():a.optics[item.id]=saved
 		Kit.restore(a,entry)

@@ -1353,7 +1353,7 @@ func _input(event):
 
 func cycle_part(dir):
 	var id=Parts.slots()[slot]
-	var options=Parts.options(id)
+	var options=Parts.options(id,spec.get("whoop",false))
 	var i=0
 	for j in options.size():
 		if options[j].id==aircraft.parts[id]:i=j
@@ -1572,6 +1572,7 @@ func action(id:String):
 			glyphs.visible=pilot.osd and page=="flight" and fc.active
 		"fps":pilot.fps=not pilot.fps
 		"format":
+			if spec.get("whoop",false):return
 			var camera_id=Kit.other_camera(aircraft)
 			if page=="options" and aircraft.get("match_data",{}).has("grams"):
 				part_review.open(self,"camera",camera_id,"options")

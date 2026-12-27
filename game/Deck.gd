@@ -500,13 +500,13 @@ func options():
 		label(["Video system","Lens distortion","Signal effects","Simulated delay","On-screen display","Live sticks","Frame counter","Fullscreen"][i],right,y+8,22)
 		if key=="latency":button(w-432,y-22,190,44,"delay/open","Latency lab   /   L")
 		if i==0:
-			button(w-294,y-22,229,44,key,"HD   /   16∶9" if sim.spec.hd else "Analog   /   4∶3")
+			button(w-294,y-22,229,44,key,"HD   /   16∶9" if sim.spec.hd else "Analog   /   4∶3",false,sim.spec.get("whoop",false))
 		else:
 			toggle(w-65,y,key)
 		line(right,y+pitch*.5,w-65,y+pitch*.5)
 	var info=246+pitch*7+54
 	label("CAMERA   /   "+("HD" if sim.spec.hd else "ANALOG"),left,info,15,LIME,MONO)
-	label("Changing video system matches the camera, VTX and goggles.",left,info+35,20,MUTED,BODY,0,wide)
+	label("Integrated analog video" if sim.spec.get("whoop",false) else "Changing video system matches the camera, VTX and goggles.",left,info+35,20,MUTED,BODY,0,wide)
 	label(sim.Delay.summary(sim),left,info+71,19,MUTED,BODY,0,wide)
 	label("SIGNAL EFFECTS",right,info,15,LIME,MONO)
 	label("Simulate breakup from distance and obstacles.",right,info+35,19,MUTED,BODY,0,w-right-324)

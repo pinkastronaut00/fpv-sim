@@ -20,10 +20,16 @@ static func label(slot: String) -> String:
 	return Data.LABELS.get(slot, slot.capitalize())
 
 
-static func options(slot: String) -> Array[Dictionary]:
+static func options(slot: String, whoop := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for item in _table.get(slot, []):
-		result.append(item.duplicate(true))
+		var fits: bool = item.get("whoop", false) == whoop
+		if whoop and slot == "goggles":
+			fits = not item.hd
+		elif whoop and (slot == "radio" or item.id == "none"):
+			fits = true
+		if fits:
+			result.append(item.duplicate(true))
 	return result
 
 
@@ -116,6 +122,8 @@ static func change(selection: Dictionary, slot: String, id: String, preferred_hd
 		return result
 	var previous := _lookup("frame", result.frame)
 	if slot == "frame" and entry.has("airframe"):
+		if result.frame == id:
+			return result
 		var preset := _frame_preset(id, result.motor)
 		var build: Dictionary = preset.parts.duplicate(true)
 		build.radio = result.radio
