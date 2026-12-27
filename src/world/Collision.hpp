@@ -128,6 +128,28 @@ class World {
             visit(node.right,path,org,d,r,result,longRay);
         }
     }
+    struct Probe {Vec3 offset;double radius;int motor;};
+    struct Hull {std::array<Probe,6> probes;int size;};
+    static Hull collisionHull(const flight::Config& c) {
+        const double axis=c.wheelbaseM*0.3535533905932738;
+        const double prop=c.propInches*0.0127;
+        // Preserve the stock skid and five legacy spheres. Long props get
+        // the same lower sixth skid sphere as the original model.
+        const double extra=(std::max)(0.,c.propInches-5.1)*.0127;
+        const double duct=c.ductRadius();
+        const double bodyRadius=duct>0. ? std::min(.017,duct*.93) : .073;
+        const double skidCenter=duct>0. ? bodyRadius-c.skidDepth() : .008;
+        const Vec3 centers[6]={{0,skidCenter,0},{axis,0,axis},{axis,0,-axis},
+                               {-axis,0,axis},{-axis,0,-axis},{0,.008-extra,0}};
+        Hull hull{};
+        hull.size=extra>0. ? 6 : 5;
+        for(int j=0;j<hull.size;j++) {
+            const bool rotor=j>=1 && j<=4;
+            hull.probes[j]={centers[j]-c.cg,rotor?(duct>0. ? duct : prop):bodyRadius,
+                            rotor&&duct==0. ? j-1 : -1};
+        }
+        return hull;
+    }
 public:
     void clear(){faces.clear();nodes.clear();}
     void reserve(size_t count){faces.reserve(count);}
@@ -156,15 +178,7 @@ public:
     double resolve(flight::Model& craft,Vec3 start,Quat before) const {
         auto& s=craft.state;
         const Vec3 initialVel=s.velocity;
-        const double axis=craft.config.wheelbaseM*0.3535533905932738;
-        const double prop=craft.config.propInches*0.0127;
-        // The stock hull extends 65 mm down, 0.23 mm past the 5.1-inch
-        // rotor spheres. A longer prop would otherwise land on four tips.
-        // Sweep a second hull centre lower by the extra rotor radius. Keep
-        // the original top, side reach and all five legacy sweeps intact.
-        const double extra=(std::max)(0.,craft.config.propInches-5.1)*.0127;
-        const Vec3 centers[6]={{0,.008,0},{axis,0,axis},{axis,0,-axis},
-                               {-axis,0,axis},{-axis,0,-axis},{0,.008-extra,0}};
+        const auto hull=collisionHull(craft.config);
         double impact=0,remaining=flight::dt;
         Vec3 desired=s.position;
         for(int pass=0;pass<5;pass++){
@@ -172,14 +186,12 @@ public:
             Vec3 offset;
             double radius=0;
             int motor=-1;
-            for(int j=0;j<(extra>0?6:5);j++) {
-                const Vec3 local=centers[j]-craft.config.cg;
-                const Vec3 a=before.rotate(local), b=s.attitude.rotate(local);
-                const bool rotor=j>=1 && j<=4;
-                const double extent=rotor?prop:.073;
-                auto hit=cast(start+a,desired+b,extent);
+            for(int j=0;j<hull.size;j++) {
+                const auto& probe=hull.probes[j];
+                const Vec3 a=before.rotate(probe.offset), b=s.attitude.rotate(probe.offset);
+                auto hit=cast(start+a,desired+b,probe.radius);
                 if(hit.t<best.t || (hit.t==best.t && hit.depth>best.depth)) {
-                    best=hit;offset=b;radius=extent;motor=rotor?j-1:-1;
+                    best=hit;offset=b;radius=probe.radius;motor=probe.motor;
                 }
             }
             if(!best.valid()){start=desired;break;}
@@ -209,7 +221,8 @@ public:
                 impact=std::max(impact,incoming);
                 const double restitution=incoming>0.85?0.16:0;
                 const double normalImpulse=push(n,incoming*(1.+restitution),1e5);
-                // A blade and the frame share one friction limit. A normal
+                // Open props share one friction limit with the frame. Ducts
+                // meet the obstacle as frame surfaces. A normal
                 // landing touches the bottom of the proxy, away from the rim.
                 double friction=normalImpulse*.48;
                 if(motor>=0)friction=craft.rotorContact(motor,n,friction);

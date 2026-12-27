@@ -7,6 +7,7 @@ const VIDEO := ["camera", "vtx", "goggles"]
 const OFFBOARD := ["radio", "goggles"]
 const SCHEMA := 1
 static var _table: Dictionary = Data.make()
+static var _whoops: Array[Dictionary] = Data.presets()
 
 
 static func slots() -> Array[String]:
@@ -46,6 +47,18 @@ static func defaults() -> Dictionary:
 	return result
 
 
+static func _frame_preset(frame: String, motor := "") -> Dictionary:
+	var matching_frame := {}
+	for row in _whoops:
+		if row.parts.frame != frame:
+			continue
+		if matching_frame.is_empty():
+			matching_frame = row
+		if row.parts.motor == motor:
+			return row
+	return matching_frame
+
+
 static func normalize(selection: Dictionary) -> Dictionary:
 	# Invalid or removed IDs fall back independently. No mutation of saved data.
 	var result := defaults()
@@ -60,6 +73,9 @@ static func _clearance(frame: Dictionary, prop: Dictionary) -> Vector2:
 	# Adjacent rotor discs and the closest front post in the prop plane.
 	# Keep post centers and radii in sync with Quad._chassis. All units mm.
 	var arm: float = frame.wheelbase_m * 1000.0 / sqrt(8.0)
+	if frame.has("duct_inside_mm"):
+		var radius: float = prop.prop_inches * 12.7
+		return Vector2(2.0 * (arm - radius), frame.duct_inside_mm * 0.5 - radius)
 	var micro: bool = frame.wheelbase_m < 0.170
 	var compact: bool = frame.wheelbase_m < 0.220
 	var post := Vector2(8.5, 34.0) if micro else (Vector2(11.7, 55.0) if compact else Vector2(12.25, 56.4))
@@ -78,6 +94,8 @@ static func clearance(selection: Dictionary) -> Dictionary:
 
 static func _prop_fits(frame: Dictionary, prop: Dictionary) -> bool:
 	var gap := _clearance(frame, prop)
+	if frame.has("airframe") or prop.get("whoop", false):
+		return frame.has("airframe") and prop.get("whoop", false) and prop.prop_inches <= frame.max_prop and gap.x > 0 and gap.y > 0
 	var min_prop := 4.5 if frame.max_prop >= 5.0 else 2.5
 	return prop.prop_inches >= min_prop and prop.prop_inches <= frame.max_prop and gap.x > 0 and gap.y > 0
 
@@ -96,7 +114,17 @@ static func change(selection: Dictionary, slot: String, id: String, preferred_hd
 	var entry := _lookup(slot, id)
 	if entry.is_empty():
 		return result
+	var previous := _lookup("frame", result.frame)
+	if slot == "frame" and entry.has("airframe"):
+		var preset := _frame_preset(id, result.motor)
+		var build: Dictionary = preset.parts.duplicate(true)
+		build.radio = result.radio
+		return build
 	result[slot] = id
+	if previous.has("airframe") or entry.get("whoop", false):
+		# Ducted systems keep their integrated electronics. Cross-family parts
+		# remain visible as incompatible previews, without open-prop substitutions.
+		return result
 	if slot in VIDEO:
 		# Keep a compatible non-default lens if only the goggles changed.
 		for linked in VIDEO:
@@ -242,13 +270,36 @@ static func spec(selection: Dictionary) -> Dictionary:
 		if not _board_fits(p.frame, p[slot]):
 			compatible = false
 			warnings.append("%s needs a %.0f mm mount on this frame." % [label(slot), p.frame.mount_mm])
-	if not _motor_fits(p.frame, p.motor):
+	var airframe: String = p.frame.get("airframe", "")
+	var whoop := not airframe.is_empty()
+	for slot in ["motor", "fc", "esc", "battery", "receiver", "camera", "vtx", "antenna"]:
+		var row: Dictionary = p[slot]
+		var family: String = row.get("airframe", "")
+		if whoop != row.get("whoop", false) or (not family.is_empty() and airframe != family):
+			compatible = false
+			warnings.append("%s does not fit this frame family." % label(slot))
+	var canopy_family: String = p.accessory.get("airframe", "")
+	if not canopy_family.is_empty() and canopy_family != airframe:
 		compatible = false
-		warnings.append("Motor mount pattern does not fit this frame.")
+		warnings.append("This canopy fits only its ducted frame.")
+	if whoop:
+		if p.prop.get("shaft_mm", 0.0) != p.motor.get("shaft_mm", 0.0):
+			compatible = false
+			warnings.append("The propeller bore does not fit the motor shaft.")
+		for slot in ["gps", "action_cam", "accessory"]:
+			if p[slot].grams > 0 and not p[slot].get("whoop", false):
+				compatible = false
+				warnings.append("%s has no mount on this frame." % label(slot))
 	for slot in ["motor", "esc", "fc"]:
-		if p[slot].max_cells < p.battery.cells:
+		if p[slot].max_cells < p.battery.cells or p[slot].get("min_cells", 1) > p.battery.cells:
 			compatible = false
 			warnings.append("%s exceeds its simulated cell limit." % label(slot))
+	if not whoop and not _motor_fits(p.frame, p.motor):
+		compatible = false
+		warnings.append("Motor mount pattern does not fit this frame.")
+	if whoop and p.ballast.grams > 0:
+		compatible = false
+		warnings.append("Diagnostic ballast is only available for open-prop builds.")
 	if p.esc.esc_amps <= 35.0 and p.motor.kv >= 1850.0 and p.prop.pitch_inches >= 4.0:
 		warnings.append("Current limit may slow punch-outs.")
 	if p.battery.cells == 4 and p.motor.kv < 2100.0:
@@ -291,7 +342,7 @@ static func spec(selection: Dictionary) -> Dictionary:
 	# Component spin estimate is separate from the principal body moments.
 	var spin: float = p.motor.bell_inertia + 0.25 * p.prop.grams * 0.001 * r * r
 	var video_delay: float = p.camera.latency_ms + p.vtx.latency_ms + p.goggles.latency_ms
-	return {
+	var result := {
 		"selection": ids, "schema": SCHEMA, "compatible": compatible, "warnings": warnings,
 		"grams": grams, "mass_kg": grams * 0.001, "cg": cg, "inertia": inertia,
 		"drag_area": drag, "wheelbase_m": p.frame.wheelbase_m, "motor_positions": centers,
@@ -311,3 +362,8 @@ static func spec(selection: Dictionary) -> Dictionary:
 		"battery_size": p.battery.size_mm * 0.001, "battery_grams": p.battery.grams,
 		"ballast_grams": p.ballast.grams,
 	}
+	if whoop:
+		result.whoop = true
+		result.airframe = airframe
+		result.craft_id = _frame_preset(ids.frame, ids.motor).get("id", "")
+	return result

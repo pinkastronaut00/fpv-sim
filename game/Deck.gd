@@ -222,16 +222,22 @@ func home():
 func aircraft_menu():
 	var span=(w-130.+16.)/4.
 	var active_class=Fleet.detect_class(sim.spec)
-	marker(65,135,"PRESETS    /    1 – 4")
+	marker(65,135,"OPEN-PROP PRESETS    /    1 – 4")
 	for i in Fleet.ORDER.size():
 		var cid=Fleet.ORDER[i]
 		var disabled=not sim.saves.allow_write and sim.saves.find_class(cid)<0
 		button(65+i*span,155,span-16.,54,"fleet/"+cid,Fleet.short_label(cid),cid==active_class,disabled)
-	marker(65,255,"SAVED AIRCRAFT    /    PgUp PgDn  Switch build")
-	var pitch=minf(63.,(h-300.)/8.)
+	marker(65,225,"1S WHOOPS")
+	var whoop_span=(w-130.+16.)/5.
+	for i in Fleet.WHOOP_ORDER.size():
+		var cid=Fleet.WHOOP_ORDER[i]
+		var disabled=not sim.saves.allow_write and sim.saves.find_class(cid)<0
+		button(65+i*whoop_span,246,whoop_span-16.,48,"fleet/"+cid,Fleet.short_label(cid),cid==active_class,disabled)
+	marker(65,326,"SAVED AIRCRAFT    /    PgUp PgDn  Switch build")
+	var pitch=minf(63.,(h-370.)/8.)
 	for i in sim.saves.airframes.size():
 		var a=sim.saves.airframes[i]
-		button(65+(i%4)*span,276+floori(i/4.)*pitch,span-16.,pitch-8.,"saved/"+str(i),a.name,i==sim.saves.index)
+		button(65+(i%4)*span,345+floori(i/4.)*pitch,span-16.,pitch-8.,"saved/"+str(i),a.name,i==sim.saves.index)
 
 func bench():
 	var a=sim.aircraft
@@ -274,7 +280,7 @@ func bench():
 	label("%d g"%roundi(s.grams),x,194,69,WHITE,HEAD,0,actions-x-10.)
 	var source="PILOT MASS" if a.get("match_data",{}).has("grams") else "ALL-UP WEIGHT"
 	label(source,x+222,194,15,LIME if source=="PILOT MASS" else MUTED,MONO)
-	button(actions,128,action_width,44,"match","Match")
+	button(actions,128,action_width,44,"match","Match",false,s.get("whoop",false))
 	button(actions+action_width+11,128,action_width,44,"compare","Compare")
 	button(actions+2*(action_width+11),128,action_width,44,"accent","Accent color")
 	var room=h-468.
@@ -296,7 +302,8 @@ func bench():
 	label(summary,x,y+169,19,AMBER if low or not s.warnings.is_empty() else MUTED,BODY,0,ww-230)
 	button(w-262,y+135,195,56,"launch","Fly build",true,not s.compatible)
 	label("↑ ↓  Slot    /    ← →  Part    /    PgUp PgDn  Build",65,h-15,15,MUTED,MONO)
-	label("F2 Rename    Ctrl+D Duplicate    M Match    C Compare    A Accent    Enter Fly",w-65,h-15,15,MUTED,MONO,2,ww)
+	var match_key="" if s.get("whoop",false) else "    M Match"
+	label("F2 Rename    Ctrl+D Duplicate"+match_key+"    C Compare    A Accent    Enter Fly",w-65,h-15,15,MUTED,MONO,2,ww)
 
 func radio():
 	title("INPUT   /   USB & WI-FI UDP","RADIO SETUP")
@@ -577,7 +584,8 @@ func flight():
 	if g.osd and not sim.fc.active:
 		tile(43,35,155,44,Color("0a111397"))
 		var cells:int=int(sim.spec.get("cells",6))
-		label("%.2f V"%s.volts,58,65,24,WHITE if s.volts>3.5*cells else AMBER,MONO)
+		var warning_voltage=3.3 if sim.spec.get("whoop",false) else 3.5*cells
+		label("%.2f V"%s.volts,58,65,24,WHITE if s.volts>warning_voltage else AMBER,MONO)
 		var acro_y=68 if g.fps else 35
 		tile(w-145,acro_y,102,44,Color("0a111397"))
 		label("ACRO",w-65,acro_y+30,24,WHITE,MONO,2)

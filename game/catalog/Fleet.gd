@@ -1,12 +1,20 @@
 extends RefCounted
 
-## 1.5a Multi-Class Open-Prop Fleet definitions and class-matched Betaflight profiles.
-## Leaves the 5-inch K5 Freestyle baseline (freestyle5) completely unchanged.
+## Open-prop fleet definitions and 1S ducted analog builds.
 
+const Data := preload("res://catalog/PartsData.gd")
 const Parts := preload("res://catalog/Catalog.gd")
 const Modes := preload("res://aircraft/ModesView.gd")
 
 const ORDER: Array[String] = ["micro3", "freestyle5", "racer5", "cruiser7"]
+
+const WHOOP_ORDER: Array[String] = [
+	"meteor75_pro_ii", "air75_race", "air75_champion", "air65_race", "air65_champion",
+]
+const WHOOP_LABELS := [
+	"Meteor75 Pro II", "Air75 II Racing", "Air75 II Champion", "Air65 II Racing", "Air65 II Champion",
+]
+static var _whoops := Data.presets()
 
 const CLASSES := {
 	"micro3": {
@@ -150,36 +158,53 @@ const CLASSES := {
 }
 
 
+static func is_whoop(id: Variant) -> bool:
+	return typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and String(id) in WHOOP_ORDER
+
+
 static func normalize_class(id: Variant) -> String:
-	if typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and CLASSES.has(String(id)):
+	if typeof(id) in [TYPE_STRING, TYPE_STRING_NAME] and (CLASSES.has(String(id)) or is_whoop(id)):
 		return String(id)
 	return "freestyle5"
 
 
 static func info(class_id: String) -> Dictionary:
+	if is_whoop(class_id):
+		var i := WHOOP_ORDER.find(class_id)
+		var preset: Dictionary = _whoops[i]
+		var cam := Parts.part("camera", preset.parts.camera)
+		return {
+			"stock_id": class_id, "name": WHOOP_LABELS[i], "short_label": WHOOP_LABELS[i],
+			"badge": "1S DUCTED WHOOP", "parts": preset.parts.duplicate(true),
+			"tilt": cam.tilt, "fov": cam.fov, "accent": i,
+			"rates": [70, 70, 56], "expo": [25, 25, 20], "center": [14, 14, 12],
+		}
 	return CLASSES[normalize_class(class_id)].duplicate(true)
 
 
 static func badge(class_id: String) -> String:
-	return CLASSES[normalize_class(class_id)].badge
+	return info(class_id).badge
 
 
 static func short_label(class_id: String) -> String:
-	return CLASSES[normalize_class(class_id)].short_label
+	return info(class_id).short_label
 
 
 static func stock_id(class_id: String) -> String:
-	return CLASSES[normalize_class(class_id)].stock_id
+	return info(class_id).stock_id
 
 
 static func parts(class_id: String) -> Dictionary:
-	var entry: Dictionary = CLASSES[normalize_class(class_id)]
+	var entry := info(class_id)
 	if entry.parts.is_empty():
 		return Parts.defaults()
 	return Parts.normalize(entry.parts)
 
 
 static func detect_class(spec: Dictionary) -> String:
+	var craft_id = spec.get("craft_id")
+	if spec.get("whoop", false) and is_whoop(craft_id):
+		return craft_id
 	var prop_in := float(spec.get("prop_inches", 5.1))
 	if prop_in <= 3.5:
 		return "micro3"
@@ -194,7 +219,7 @@ static func detect_class(spec: Dictionary) -> String:
 
 static func airframe(class_id: String, id_override := "") -> Dictionary:
 	var key := normalize_class(class_id)
-	var entry: Dictionary = CLASSES[key]
+	var entry := info(key)
 	var build := parts(key)
 	var cam := Parts.part("camera", build.camera)
 	return {
@@ -205,7 +230,7 @@ static func airframe(class_id: String, id_override := "") -> Dictionary:
 		"tilt": entry.tilt,
 		"fov": entry.fov,
 		"accent": entry.accent,
-		"controller": "firmware",
+		"controller": "acro" if is_whoop(key) else "firmware",
 		"firmware_seen": false,
 		"rates": entry.rates.duplicate(),
 		"expo": entry.expo.duplicate(),
@@ -221,7 +246,7 @@ static func airframe(class_id: String, id_override := "") -> Dictionary:
 static func cli_script(class_id: String) -> String:
 	var key := normalize_class(class_id)
 	# Keep the 5-inch K5 Freestyle reference on untouched Betaflight factory defaults.
-	if key == "freestyle5":
+	if key == "freestyle5" or is_whoop(key):
 		return ""
 	var entry: Dictionary = CLASSES[key]
 	var pid: Dictionary = entry.pid

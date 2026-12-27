@@ -3,6 +3,7 @@ extends Node3D
 ## Rotor plane at the origin, +Y up, -Z forward. Externally all measurements are meters.
 
 const Forge = preload("res://aircraft/BenchGeometry.gd")
+const Whoop = preload("res://aircraft/WhoopGeometry.gd")
 const F = Forge.Finish
 const X := Vector3.RIGHT
 const Y := Vector3.UP
@@ -60,6 +61,10 @@ func build(spec: Dictionary = {}) -> void:
 			var rotor := _part("M%d %s" % [i + 1, ROTOR_NAMES[i]])
 			rotor.rotation.y = deg_to_rad(START_PHASES[i])
 			_rotors.push_back(rotor)
+	if spec.get("whoop", false):
+		_build_whoop(spec)
+		return
+	_pack.position = Vector3.ZERO
 	var diagonal := clampf(float(spec.get("wheelbase_m", .225)) * 1000.0, 120.0, 360.0)
 	var radius := clampf(float(spec.get("prop_inches", 5.1)), 2.5, 8.0) * 12.7
 	var pitch := clampf(float(spec.get("pitch_inches", 4.3)), 1.5, 6.0)
@@ -119,6 +124,39 @@ func build(spec: Dictionary = {}) -> void:
 		var hand: float = _rotation_dir * SIGNS[i]
 		_rotors[i].mesh = _cached("rotor/%s/%d/%.3f/%.2f/%d/%s/%s/%s" % [color_id, blades, radius, pitch, hand, motor, can, prop],
 				_spinner.bind(radius, pitch, blades, hand, motor, can, prop))
+
+func _build_whoop(spec: Dictionary) -> void:
+	var profile := Whoop.profile(spec)
+	var diagonal := float(spec.get("wheelbase_m", .075))
+	var motors: Array = spec.get("motor_positions", [])
+	var centers: Array[Vector3] = []
+	for i in 4:
+		var fallback: Vector3 = STATIONS[i] * (diagonal / sqrt(8.0))
+		var center: Vector3 = motors[i] if i < motors.size() and motors[i] is Vector3 else fallback
+		centers.append(center / MM)
+	var camera: Vector3 = Vector3(0,5,-14 if profile.meteor else -12) * MM
+	var pack := Vector3(0,-13,0) * MM
+	var size: Vector3 = spec.get("battery_size", Vector3(12,8,60) * MM)
+	for item: Dictionary in spec.get("placements", []):
+		if item.get("slot") == "battery":
+			pack = item.get("position", pack)
+		elif item.get("slot") == "camera":
+			camera = item.get("position", camera)
+	var capacity := int(spec.get("capacity_mah", 480))
+	var key := "%s/%s/%s/%s" % [spec.get("airframe", ""), spec.get("craft_id", ""), diagonal, profile.radius]
+	_frame.mesh = _cached("whoop-frame/%s/%s/%s/%s/%s" % [key, centers, camera, pack, size],
+			Whoop.frame.bind(profile, centers, camera / MM, pack / MM, size / MM))
+	_pack.mesh = _cached("whoop-pack/%s/%s/%d" % [key, size, capacity], Whoop.battery.bind(profile, size / MM, capacity))
+	_pack.position = pack
+	_camera.mesh = _cached("whoop-optics/%s" % spec.get("airframe", ""), Whoop.optics.bind(profile))
+	_camera.position = camera
+	_camera.rotation.x = deg_to_rad(clampf(float(spec.get("tilt", 20.0)), -10.0, 60.0))
+	_equipment.mesh = null
+	_rotation_dir = -1.0 if bool(spec.get("props_out", false)) else 1.0
+	for i in 4:
+		_rotors[i].position = centers[i] * MM
+		var hand: float = _rotation_dir * SIGNS[i]
+		_rotors[i].mesh = _cached("whoop-prop/%s/%s" % [key, hand], Whoop.propeller.bind(profile, hand))
 
 func spin(rpm: Vector4, dt: float) -> void:
 	if not is_finite(dt) or dt <= 0.0 or not rpm.is_finite():

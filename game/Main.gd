@@ -434,7 +434,7 @@ func rebuild():
 	spec.expo=triple(aircraft.expo)/100.
 	Delay.configure(self)
 	var path=saves.directory()
-	if not saves.allow_write:aircraft.controller="acro"
+	if not saves.allow_write or spec.get("whoop",false):aircraft.controller="acro"
 	fc=core.controller("close","",0)
 	if aircraft.controller=="firmware" and fc.available:
 		# Opening an empty directory seeds a new virtual controller. That is
@@ -474,7 +474,7 @@ func begin_copy(fresh=false) -> bool:
 		rebuild()
 		copy_error="Could not duplicate aircraft. Original preserved."
 		return false
-	if fresh:
+	if fresh and not spec.get("whoop",false):
 		saves.active().controller="firmware"
 		saves.active().firmware_seen=false
 	rebuild()
@@ -518,7 +518,7 @@ func select_fleet(class_id:String):
 	if not commit_copy():
 		notify(copy_error)
 		return
-	notify("Added "+aircraft.name+" with class-matched Betaflight profile.")
+	notify("Added "+aircraft.name+(" with Kiln Acro." if Fleet.is_whoop(key) else " with class-matched Betaflight profile."))
 
 func commit_copy() -> bool:
 	if not saves.copying():
@@ -533,6 +533,13 @@ func commit_copy() -> bool:
 
 func triple(t):
 	return Vector3(t[0],t[1],t[2])
+
+func launch_position(authored: Vector3) -> Vector3:
+	# Site and practice coordinates place the stock rotor plane 72 mm above
+	# the surface. Use the active collision envelope without editing the site.
+	if spec.get("whoop",false):
+		return authored+Vector3.UP*(float(core.telemetry().pad_offset)-.072)
+	return authored+Vector3.UP*maxf(0.,spec.cg.y)
 
 func reset_craft():
 	turtle_key=false
@@ -555,7 +562,7 @@ func reset_craft():
 		practice.begin(pad)
 	else:
 		practice.end_live()
-		core.reset_pad(site.point(pad,2)+Vector3.UP*maxf(0,spec.cg.y),deg_to_rad(pad[5]))
+		core.reset_pad(launch_position(site.point(pad,2)),deg_to_rad(pad[5]))
 	if modes_enabled():core.select_mode(0)
 	state=core.telemetry()
 	feed.reset(self)
@@ -1522,7 +1529,7 @@ func action(id:String):
 		"rename":workshop.rename()
 		"save-name":workshop.submit()
 		"match":
-			if page=="bench":
+			if page=="bench" and not spec.get("whoop",false):
 				match_view.snapshot(aircraft)
 				navigate("match")
 			return
@@ -1600,7 +1607,7 @@ func action(id:String):
 			pilot.limit=CAPS[posmod(CAPS.find(pilot.limit)+dir,CAPS.size())]
 			apply_display()
 		"controller":
-			if page!="fc" or fc.port:return
+			if page!="fc" or fc.port or spec.get("whoop",false):return
 			if not saves.allow_write:
 				notify(saves.warning)
 				return

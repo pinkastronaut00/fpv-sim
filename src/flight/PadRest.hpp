@@ -47,9 +47,9 @@ public:
         if (armRequested || air.wind.lengthSq() != 0 || air.turbulence != 0 ||
             !(s.soc > 0)) return reset();
         if (phase == Phase::New) {
-            // Only Kiln's cold, upright 72 mm pad start. A drop test
+            // Only Kiln's cold, upright pad start. A drop test
             // or a reset in open air never becomes eligible on landing.
-            const double height = .072 + std::max(0., m.config.cg.y);
+            const double height = m.config.padOffset();
             if (s.tick != 0 || s.velocity.lengthSq() != 0 || s.omega.lengthSq() != 0 ||
                 !(s.attitude.rotate({0,1,0}).y > .99999999 &&
                   std::abs(air.heightAboveSurface - height) < .0001)) return reset();

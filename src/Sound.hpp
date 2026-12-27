@@ -103,18 +103,28 @@ public:
         filter(air, flight::unit(s.velocity.length() / 42.), wind);
         filter(wake, flight::unit(s.wash), flow);
 
-        const int blades = std::clamp(model.config.blades, 2, 5);
-        const double diameter = flight::bounded(model.config.propInches, 4., 6.) / 5.1;
-        const double pitch = flight::bounded(model.config.pitchInches, 2., 6.) / 4.3;
+        const auto& c = model.config;
+        const int blades = std::clamp(c.blades, 2, 5);
+        const double diameter = (c.whoop ? flight::bounded(c.propInches, 1., 2.20)
+                                        : flight::bounded(c.propInches, 4., 6.)) / 5.1;
+        const double pitch = (c.whoop ? flight::bounded(c.pitchInches, .4, 2.20)
+                                     : flight::bounded(c.pitchInches, 2., 6.)) / 4.3;
+        // Relative drive load and mic distance are acoustic estimates. The
+        // smaller drives operate on a few phase amps and fractions of a
+        // newton. RPM and the actual tip path still determine the sound.
+        const double currentReference = c.whoop ? 6.*flight::sq(diameter/(1.8/5.1)) : 32.;
+        const double thrustReference = c.whoop ? 1.10*c.massKg*flight::gravity : 13.;
+        const double micProximity = c.whoop ?
+            flight::bounded(std::sqrt(.225/c.wheelbaseM), 1., 1.55) : 1.;
         double left = 0., right = 0., induced = 0.;
         for (int j = 0; j < 4; ++j) {
             auto& v = voice[j];
             if (remaining > 1) v.rpm += v.slope;
             else v.rpm = flight::bounded(s.rpm[j], 0., 100000.);
-            const double amps = flight::bounded(s.phaseA[j] / 32., -1., 1.);
+            const double amps = flight::bounded(s.phaseA[j] / currentReference, -1., 1.);
             filter(v.current, amps, drive);
             filter(v.average, v.current, memory);
-            filter(v.load, flight::unit(s.thrustN[j] / 13.), flow);
+            filter(v.load, flight::unit(s.thrustN[j] / thrustReference), flow);
             const double attack = flight::unit(std::abs(v.current - v.average));
             const double braking = (std::max)(0., -v.current);
             const double motor = std::abs(v.current);
@@ -148,7 +158,7 @@ public:
                 + pulse * (1. + flutterLevel * gust + .23 * attack)
                 + (.082 + .28 * wake) * body * midGain
                 + band * rasp * (1. + .46 * crossing + flutterLevel * gust));
-            const double nearby = (j & 1) ? .167 : .143;
+            const double nearby = ((j & 1) ? .167 : .143) * micProximity;
             left += sound * (j < 2 ? .82 : 1.18) * nearby;
             right += sound * (j < 2 ? 1.18 : .82) * nearby;
         }
