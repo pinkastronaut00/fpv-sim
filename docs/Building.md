@@ -54,7 +54,7 @@ python -B "$src\tools\run.py" $work save --exe $exe --headless --clean-path --se
 if ($LASTEXITCODE) { throw 'Practice save failed' }
 python -B "$src\tools\run.py" $work restart --exe $exe --headless --clean-path --seconds 270 --user practiceuser -- --test-practice --restore-practice
 if ($LASTEXITCODE) { throw 'Practice restart failed' }
-foreach ($key in 'Northbank','Tideway','Mesa','Meridian','Violet','Estuary') {
+foreach ($key in 'Northbank','Tideway','Mesa','Meridian','Violet','Estuary','House') {
     python -B "$src\tools\run.py" $work "site-$key" --exe $exe --headless --clean-path --user "map-$key" -- "--location=$key"
     if ($LASTEXITCODE) { throw "Site check failed for $key" }
 }

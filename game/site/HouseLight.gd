@@ -3,8 +3,8 @@ extends RefCounted
 
 static func add_room_lights(site):
 	site.env.ssao_radius=.38
-	site.sun.shadow_bias=.017
-	site.sun.shadow_normal_bias=.16
+	site.sun.shadow_bias=.055
+	site.sun.shadow_normal_bias=.26
 	for position in [
 		Vector3(-1.9,2.25,1.1), Vector3(-1.9,2.25,-2.5),
 		Vector3(2.3,2.25,1.1), Vector3(1.9,2.25,-2.3),

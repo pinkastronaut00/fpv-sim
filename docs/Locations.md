@@ -4,11 +4,17 @@ Close any running copy of Kiln before starting the [current playable](../outputs
 
 In **Free flight**, press **M** or click **Maps**. Click a location across the top or use **Tab** and **Shift+Tab** to cycle. Pick a numbered pin or use the arrow keys, then press **Enter**. You start disarmed. On keyboard, release the flight keys, press **F** when ready and tap **Space** to lift. **R** resets on the same pad.
 
-Press **1** on any new map to watch a stock K5 fly the first pad’s line. From 0.4.3, **2** plays a second freestyle line. Each line starts at the pad shown in its row, regardless of which pin you selected. **Space** pauses, **Tab** toggles half speed, **R** restarts the line and **Enter** takes you to its starting pad with your own quad. **Esc** returns to your previous selection.
+At a map with guided flights, press **1** to watch the first stock K5 line. **2** plays a second line. Each line starts at the pad shown in its row, regardless of which pin you selected. **Space** pauses, **Tab** toggles half speed, **R** restarts the line and **Enter** takes you to its starting pad with your own quad. **Esc** returns to your previous selection.
 
 The guided flights start with a clear video link. Press **B** during a line to preview simulated signal loss behind obstacles. Press it again to clear the picture. This leaves your free-flight setting alone.
 
 The original five locations each cover a separate 500 m square. Estuary Quays spans a 4 km square. To change locations from flight, press **Esc**, choose **Return to hangar**, then press **M**. The map remembers each location’s last pad during a session. At the next start, Kiln returns to the last location and pad you selected. Existing Northbank selections still work.
+
+## House
+
+Select **Maps → House** for free flight around a two-storey house and yard. Use **Driveway** to approach from outside, **Garage** to fly a ground-floor bay, **Kitchen** to practise the patio opening or **Upper landing** to approach the stairs from the hall. Walls, floors, furniture and closed glazing have collision. Lit openings and steps are shown in the scout view before launch.
+
+The build compiles the editable scenery in `tools/site/house.scene` into `House.site`, which supplies both rendering and flight collision. Run `python -B tests/site/locations_check.py --map House` to check the authored passages and launch pads without the game.
 
 ## Estuary Quays
 
@@ -91,7 +97,7 @@ The [Windows build](Building.md) generates these original sites from `tools/site
 
 From the checkout, run `python -B tests/site/locations_check.py` and repeat with `--seed 42`. These checks repeat each generation and sweep the solid geometry in both directions. They include support below each pad and clear space above it.
 
-To replay the eight guided lines at Tideway, Mesa, Meridian and Violet, point the headless editor at the imported scratch project. The [Longshore checks](Sound.md) cover the six Estuary guides. The tests use volatile controller state and synthetic sticks. This block redirects test data to the work folder and restores your shell’s environment on exit. The final check tries failed switches and validates the launch space on all six sites.
+To replay the eight guided lines at Tideway, Mesa, Meridian and Violet, point the headless editor at the imported scratch project. The [Longshore checks](Sound.md) cover the six Estuary guides. The tests use volatile controller state and synthetic sticks. This block redirects test data to the work folder and restores your shell’s environment on exit. The final check tries failed switches and validates the launch space on all seven sites.
 
 ```powershell
 & {
