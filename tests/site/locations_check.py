@@ -26,11 +26,13 @@ def verify(key, seed):
         assert len(pad) in (9, 10) and pad[0].startswith(key + "/")
         assert all(pad[j] for j in (1, 6, 7, 8))
         x, y, z = pad[2:5]
-        width = 4000 if key == "Estuary" else 500
+        width = {"Estuary": 4000, "House": 64}.get(key, 500)
         # A short leader connects the four outer pins to their launch.
         # Pad selection tests check both the centre and the inset target.
-        margin = 100 if key == 'Estuary' and i >= 8 else (30 * width / 652 if key == 'Estuary' else 39)
-        assert max(abs(x), abs(z)) <= width/2 - margin and 0 < y < 181
+        margin = 100 if key == 'Estuary' and i >= 8 else 30 * width / 652
+        if key not in ("Estuary", "House"):
+            margin = 39
+        assert max(abs(x), abs(z)) <= width/2 - margin and (-.2 if key == "House" else 0) < y < 181
         for other in site.pads[:i]:
             # Smallest logical chart is 652 pixels across, with 34 px pins.
             assert dist((x, z), (other[2], other[4])) * 652 / width > 34

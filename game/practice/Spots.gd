@@ -3,9 +3,9 @@ extends RefCounted
 ## the aircraft. Only the site, level launch origin and heading persist.
 
 # Stable numeric site codes. Append new locations without reordering.
-const KEYS := ["Northbank", "Tideway", "Mesa", "Meridian", "Violet", "Estuary"]
+const KEYS := ["Northbank", "Tideway", "Mesa", "Meridian", "Violet", "Estuary", "House"]
 # Reserve the full support grid inside the playable square, before the reset zone.
-const LIMITS := [255., 255., 255., 255., 255., 2000.]
+const LIMITS := [255., 255., 255., 255., 255., 2000., 37.]
 const BELOW := -4.
 const CEILING := 183.
 const ORIGIN_HEIGHT := .072

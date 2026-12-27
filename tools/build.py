@@ -10,9 +10,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCATIONS = ('Northbank', 'Tideway', 'Mesa', 'Meridian', 'Violet', 'Estuary')
-SITE = ('Northbank-canopy.png', 'Northbank-ground.site') + tuple(
-    name + suffix for name in LOCATIONS for suffix in ('.site', '-light.site'))
+OUTDOOR_LOCATIONS = ('Northbank', 'Tideway', 'Mesa', 'Meridian', 'Violet', 'Estuary')
+SITE = ('Northbank-canopy.png', 'Northbank-ground.site', 'House.site') + tuple(
+    name + suffix for name in OUTDOOR_LOCATIONS for suffix in ('.site', '-light.site'))
 GAME_TYPES = {'.gd','.gdshader','.gdextension','.godot','.tscn','.tres','.res','.ttf',
               '.jpg','.hdr','.png','.svg','.glb','.webp','.ogg','.wav','.json','.csv'}
 
@@ -141,7 +141,7 @@ def bake_light(work):
         command = f'@call "{msvc()}" >nul || exit /b 1\n@cl /nologo /EHsc /O2 /std:c++17 /MT /W4 /utf-8 "{source}" /Fe:sky.exe\n'
         (work/'sky.cmd').write_text(command,encoding='utf8')
         run(['cmd.exe','/D','/C','sky.cmd'],work/'sky-build.log',work)
-    for name in LOCATIONS:
+    for name in OUTDOOR_LOCATIONS:
         span=['4096'] if name=='Estuary' else []
         print(run([tool,name+'.site',name+'-light.site',*span],work/(name+'-sky.log'),work).strip())
 

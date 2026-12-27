@@ -3,7 +3,7 @@ extends RefCounted
 ## Location builds return pilot metadata only. Replay requests stop before
 ## activation of the virtual controller.
 const Flights=preload("res://FlightDemo.gd")
-const REPLAY_PADS={"Northbank":[1,9,11],"Tideway":[1,3],"Mesa":[1,4],"Meridian":[1,2],"Violet":[1,2],"Estuary":[1,2,3,5,9,11]}
+const REPLAY_PADS={"Northbank":[1,9,11],"Tideway":[1,3],"Mesa":[1,4],"Meridian":[1,2],"Violet":[1,2],"Estuary":[1,2,3,5,9,11],"House":[]}
 const QUAY_PADS=[["Estuary/foundry","Foundry quay"],["Estuary/loft","Sail loft"],
 	["Estuary/beacon","Beacon steps"],["Estuary/sluice","Sluice house"],
 	["Estuary/drydock","Drydock"],["Estuary/seagate","Sea gate"],
@@ -58,7 +58,8 @@ func map_rows(suite,single=false):
 		if label.begins_with("Tab "):keys=label
 	var hint="  ".join(["1","2","3","4","5","6"].slice(0,expected))
 	suite.expect("Tab" in keys and "↑" in keys and "↓" in keys and "Back" in keys,"Map navigation hints")
-	suite.expect(hint+"    Watch a line" in keys,"Playable shortcuts "+pad[0])
+	suite.expect(("Watch a line" in keys)==(expected>0),"Guided shortcut visibility "+pad[0])
+	if expected>0:suite.expect(hint+"    Watch a line" in keys,"Playable shortcuts "+pad[0])
 	for i in range(expected,6):suite.expect(str(i+1) not in keys,"Absent shortcut "+str(i+1)+" on "+pad[0])
 	var footer=Rect2(66,deck.size.y-39,deck.size.x-132,33)
 	var tips=deck.label_in(keys,footer)
@@ -70,7 +71,7 @@ func map_rows(suite,single=false):
 		var width=deck.MONO.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 		suite.expect(is_equal_approx(deck.label_in(value,footer).size.x,width),"Full size footer "+value)
 	var launch=deck.rect_for("launch")
-	suite.expect(launch.has_area() and deck.rect_for("play/0").position.y-launch.end.y>=39.9,"Launch clears replay heading "+pad[0])
+	suite.expect(launch.has_area() and (expected==0 or deck.rect_for("play/0").position.y-launch.end.y>=39.9),"Launch clears replay heading "+pad[0])
 	suite.expect(sim.map.chart_rect.end.y<=footer.position.y and deck.rect_for("location/0").position.y>=96,"Map clears header and footer "+pad[0])
 	var gap=INF
 	for i in 6:
@@ -108,7 +109,7 @@ func pad_controls(suite,i):
 		if entry[0].has_point(current):hits.append(entry[1])
 	suite.expect(hits==["pin/"+str(i)] and deck.label_in(pad[1],row).has_area(),"Selectable pin and row "+pad[0])
 	suite.expect(sim.pad_index==i and sim.World.for_pad(pad[0])==sim.location,"Map pad "+pad[0])
-	var width=4000. if sim.World.KEYS[sim.location]=="Estuary" else 500.
+	var width=sim.World.map_width(sim.location)
 	suite.expect(sim.map.overview.size==width and deck.has_phrase("%d m"%roundi(width*.1)),"Map scale "+pad[0])
 	if sim.World.KEYS[sim.location]=="Estuary":
 		suite.expect(pad.slice(0,2)==QUAY_PADS[i],"Estuary pad ID and name "+str(i+1))
@@ -266,14 +267,20 @@ func city_wrap(suite):
 	var sim=suite.sim
 	var deck=suite.deck
 	# A failed reverse wrap must preserve the launch and active geometry.
-	var quay=sim.core.maps.Estuary
-	sim.core.maps.erase("Estuary")
+	var house=sim.core.maps.House
+	sim.core.maps.erase("House")
 	var original_site=sim.site
 	suite.key(KEY_TAB,true)
-	suite.expect(sim.location==0 and sim.site==original_site and "Estuary Quays" in sim.note,"Missing quays on reverse wrap")
-	sim.core.maps.Estuary=quay
+	suite.expect(sim.location==0 and sim.site==original_site and "House" in sim.note,"Missing House on reverse wrap")
+	sim.core.maps.House=house
 	suite.key(KEY_TAB,true)
-	suite.expect(sim.location==5 and sim.note=="","Reverse wrap retries Estuary")
+	suite.expect(sim.location==6 and sim.note=="","Reverse wrap retries House")
+	sim.map.here(3)
+	var saved_house=sim.Profiles.new(sim.saves.file_path)
+	suite.expect(saved_house.restore() and saved_house.global_settings.pad=="House/landing","House landing reloads by namespaced ID")
+	sim.map.here(0)
+	suite.key(KEY_TAB,true)
+	suite.expect(sim.location==5 and sim.note=="","Reverse transition reaches Estuary")
 	sim.map.here(3)
 	var saved_quay=sim.Profiles.new(sim.saves.file_path)
 	suite.expect(saved_quay.restore() and saved_quay.global_settings.pad=="Estuary/sluice","Sluice house reloads by namespaced ID")
@@ -324,6 +331,8 @@ func city_wrap(suite):
 	suite.key(KEY_TAB)
 	suite.expect(sim.location==5 and sim.pad_index==0 and sim.camera.far==8000.,"Forward to Estuary")
 	suite.key(KEY_TAB)
+	suite.expect(sim.location==6 and sim.pad_index==0 and sim.camera.far==200.,"Forward to House")
+	suite.key(KEY_TAB)
 	suite.expect(sim.location==0 and sim.pad_index==0 and sim.pilot.pad=="apron" and sim.camera.far==sim.World.sight_range(0),"Forward wrap to Northbank")
 
 func run(suite):
@@ -342,7 +351,7 @@ func run(suite):
 	sim.pad_index=0
 	sim.last_pad.clear()
 	sim.navigate("map")
-	suite.expect(sim.World.KEYS==REPLAY_PADS.keys() and sim.World.NAMES.slice(4)==["Violet City","Estuary Quays"],"Six location order")
+	suite.expect(sim.World.KEYS==REPLAY_PADS.keys() and sim.World.NAMES.slice(4)==["Violet City","Estuary Quays","House"],"Seven location order")
 	var min_gap=INF
 	for index in sim.World.KEYS.size():
 		var pads=sim.site.meta.pads
@@ -365,7 +374,7 @@ func run(suite):
 			min_gap=minf(min_gap,map_rows(suite))
 			pad_controls(suite,i)
 		shortcuts(suite)
-		if index!=0:await limited_routes(suite)
+		if index!=0 and sim.map.has_guides(sim.World.KEYS[index]):await limited_routes(suite)
 		await save_retry(suite)
 		await transition(suite,index)
 	await city_wrap(suite)

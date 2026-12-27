@@ -144,9 +144,10 @@ static func draw(d):
 	d.label("Your PC, display and radio add their own latency.",right,457,20,d.MUTED,d.BODY,0,width)
 	d.label("The flight controller also needs time to respond.",right,486,20,d.MUTED,d.BODY,0,width)
 	d.line(right,533,right+width,533)
-	d.marker(right,581,"INSPECT A STOCK REPLAY    /    %d MS VIDEO"%(lag.x if g.latency else 35))
-	d.label("Compare video delays without changing your flight settings." if sim.fc.available else "Replays need virtual Betaflight.",right,624,21,d.WHITE,d.BODY,0,width)
 	var lines=examples(sim)
+	if not lines.is_empty():
+		d.marker(right,581,"INSPECT A STOCK REPLAY    /    %d MS VIDEO"%(lag.x if g.latency else 35))
+		d.label("Compare video delays without changing your flight settings." if sim.fc.available else "Replays need virtual Betaflight.",right,624,21,d.WHITE,d.BODY,0,width)
 	var columns=3 if lines.size()>4 else (2 if lines.size()==4 else maxi(1,lines.size()))
 	var cell=(width+12.)/columns
 	for i in lines.size():

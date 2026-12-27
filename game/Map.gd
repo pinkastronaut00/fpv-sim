@@ -13,6 +13,9 @@ const SECOND_ROUTES={
 	"Violet":preload("res://lines/VioletDive.gd"),
 	"Estuary":preload("res://lines/EstuarySprint.gd")
 }
+
+static func has_guides(key:String) -> bool:
+	return key=="Northbank" or SECOND_ROUTES.has(key)
 ## The overview and preview render the same scene the pilot flies. Both
 ## cameras draw once on demand and stay inactive during regular flight.
 const PADS={
@@ -54,10 +57,12 @@ func camera_for(size):
 	return cam
 
 func refresh_routes():
-	if sim.location==0:
+	var key=sim.World.KEYS[sim.location]
+	if key=="Northbank":
 		routes=Flights.RUNS
+	elif not has_guides(key):
+		routes=[]
 	else:
-		var key=sim.World.KEYS[sim.location]
 		routes=[Circuit.new() if key=="Estuary" else Approach.new(key),SECOND_ROUTES[key].new()]
 		if key=="Estuary":routes.append_array([Reach.new(),Harbour.new(),North.new(),South.new()])
 
@@ -85,6 +90,7 @@ func open():
 		preview.far=1600.
 		preview.near=.035
 	overview.size=sim.World.map_width(sim.location)
+	overview.position.y=26. if sim.World.KEYS[sim.location]==sim.World.HOUSE else 251.
 	preview.far=sim.World.sight_range(sim.location)
 	if sim.location!=0:
 		if not landscape:

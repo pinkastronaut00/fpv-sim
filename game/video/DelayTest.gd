@@ -241,6 +241,7 @@ func other_locations(sim):
 	if not sim.has_method("select_location"):return
 	for index in range(1,sim.World.KEYS.size()):
 		var key=sim.World.KEYS[index]
+		if not sim.map.has_guides(key):continue
 		sim.navigate("map")
 		sim.select_location(index)
 		expect(sim.location==index,key+" selected")
