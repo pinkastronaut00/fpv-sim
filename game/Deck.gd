@@ -165,7 +165,7 @@ func home():
 	var y=h*.50-224
 	var title_words=sim.World.NAMES[sim.location].split(" ")
 	label(title_words[0],87,y+47,87,WHITE,HEAD,0,431)
-	label(title_words[1],87,y+125,87,WHITE,HEAD,0,431)
+	if title_words.size()>1:label(title_words[1],87,y+125,87,WHITE,HEAD,0,431)
 	var row=y+187
 	label("Launch point",91,row,21,WHITE,BOLD)
 	surface(Rect2(89,row+17,295,54),Color("ffffff17"),17)
@@ -186,7 +186,8 @@ func home():
 	line(374,row+131,374,row+141,INK,2.5)
 	line(374,row+141,353,row+141,INK,2.5)
 	chevron(357,row+141,-1,INK,6)
-	button(89,row+190,138,52,"watch","Watch · G",false,not sim.fc.available)
+	if sim.map.has_guides(sim.World.KEYS[sim.location]):
+		button(89,row+190,138,52,"watch","Watch · G",false,not sim.fc.available)
 	button(235,row+190,139,52,"practice","DVR · J")
 	button(382,row+190,138,52,"race","Race · K")
 	var mx=68.

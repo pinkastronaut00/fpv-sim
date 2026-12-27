@@ -138,7 +138,7 @@ func sites() -> void:
 					check(reopened.p.distance_to(marked.p) < .0001, "saved floor " + row[0])
 					check(absf(angle_difference(reopened.yaw, marked.yaw)) < .00001, "saved yaw " + row[0])
 				check(bank.erase(slot, true), "delete confirmed " + row[0])
-	check(pads == 39, "all 39 stock launches")
+	check(pads == 43, "all 43 stock launches")
 
 
 func harbour(bank, launches: Array) -> void:

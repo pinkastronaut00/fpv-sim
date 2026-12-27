@@ -49,6 +49,12 @@ static func set_light(site,setting:int):
 	env.glow_strength=[.68,.6,.77][index]
 	env.glow_hdr_threshold=[1.57,1.76,1.22][index]
 	env.ssr_enabled=key in ["Tideway","Estuary"]
+	if key=="House":
+		env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_sky_contribution=0.
+		env.ambient_light_energy=.68
+		env.fog_enabled=false
+		env.ssao_intensity=1.65
 	if key=="Northbank" and site.mats.has("glass"):
 		site.mats.glass.set_shader_parameter("frosted_light",[.10,.93,.34][index])
 	if key=="Meridian" and site.mats.has("paint"):

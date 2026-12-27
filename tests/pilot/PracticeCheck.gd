@@ -53,7 +53,7 @@ func _pad_titles(suite,p):
 			await suite.draw_page("pause")
 			suite.expect(d.has_phrase(pad[1].to_upper()) and d.has_action("practice"),"Pause "+pad[1])
 			_hitboxes(suite,"Pause")
-	suite.expect(seen==39,"Practice titles for all starts")
+	suite.expect(seen==43,"Practice titles for all starts")
 
 func _library(suite,p):
 	var d=suite.deck
@@ -129,7 +129,7 @@ func run(suite):
 	await suite.draw_page("pause")
 	suite.expect(suite.deck.has_phrase("SPOT 24") and not suite.deck.has_action("resume") and suite.deck.has_action("reset"),"Recovery")
 	await _library(suite,p)
-	print("Practice pages ",suite.deck.size," 39 pads, 24 slots, 5 playback speeds")
+	print("Practice pages ",suite.deck.size," 43 pads, 24 slots, 5 playback speeds")
 	sim.practice=prior[0]
 	sim.location=prior[1]
 	sim.site.meta=prior[2]

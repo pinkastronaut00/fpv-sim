@@ -5,14 +5,21 @@ const SURFACE=preload("res://site/Weather.gdshader")
 const PLANTS=preload("res://site/Foliage.gdshader")
 const Day=preload("res://site/Day.gd")
 # Only these packaged names can be selected, including from saved pad IDs.
-const KEYS=["Northbank","Tideway","Mesa","Meridian","Violet","Estuary"]
-const NAMES=["Northbank Works","Tideway Docks","Red Mesa","Meridian Plaza","Violet City","Estuary Quays"]
+const HOUSE="House"
+const KEYS=["Northbank","Tideway","Mesa","Meridian","Violet","Estuary",HOUSE]
+const NAMES=["Northbank Works","Tideway Docks","Red Mesa","Meridian Plaza","Violet City","Estuary Quays","House"]
 
 static func map_width(index:int) -> float:
-	return 4000. if KEYS[index]=="Estuary" else 500.
+	match KEYS[index]:
+		"Estuary":return 4000.
+		HOUSE:return 64.
+		_:return 500.
 
 static func sight_range(index:int) -> float:
-	return 8000. if KEYS[index]=="Estuary" else 2000.
+	match KEYS[index]:
+		"Estuary":return 8000.
+		HOUSE:return 200.
+		_:return 2000.
 
 static func limit(index:int) -> float:
 	return map_width(index)*.5+5.
@@ -180,6 +187,16 @@ func material(key:String):
 	elif key=="lamp" and KEYS[location]=="Violet":
 		m=ShaderMaterial.new()
 		m.shader=preload("res://site/Neon.gdshader")
+	elif key in ["house","house_glass"]:
+		m=StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo=true
+		m.cull_mode=BaseMaterial3D.CULL_DISABLED
+		if key=="house_glass":
+			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color=Color(.74,.91,1.,.32)
+			m.roughness=.14
+		else:
+			m.roughness=.78
 	elif key in ["lamp","bark"]:
 		m=StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo=true
@@ -272,14 +289,14 @@ func _load_site(core,render:bool) -> bool:
 	var decoded=JSON.parse_string(f.get_buffer(length).get_string_from_utf8())
 	if not _valid_meta(decoded):return false
 	meta=decoded
-	if render and not read_lighting():return false
+	if render and KEYS[location]!=HOUSE and not read_lighting():return false
 	batches=f.get_32()
 	if batches<=0 or batches>65536:return false
 	for i in batches:
 		var size=f.get_32()
 		if size<1 or size>128 or f.get_position()+size+12>f.get_length():return false
 		var key=f.get_buffer(size).get_string_from_utf8()
-		if not MATERIALS.has(key) and key not in ["yard","grass","wild","canopy","tuft","twig","leaf","ivy","water","glass","lamp","bark"]:return false
+		if not MATERIALS.has(key) and key not in ["yard","grass","wild","canopy","tuft","twig","leaf","ivy","water","glass","lamp","bark","house","house_glass"]:return false
 		var n=f.get_32()
 		var count=f.get_32()
 		var solid=f.get_32()
@@ -309,7 +326,7 @@ func _load_site(core,render:bool) -> bool:
 		mesh.surface_set_material(0,mat)
 		var inst=MeshInstance3D.new()
 		inst.mesh=mesh
-		if key in ["tuft","lamp","wild"]:
+		if key in ["tuft","lamp","wild","house_glass"]:
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if key=="tuft":
 			inst.visibility_range_end=136.
@@ -414,6 +431,7 @@ func lighting():
 		preload("res://site/Night.gd").light(self)
 		return
 	Day.set_light(self,initial_light)
+	if KEYS[location]==HOUSE:preload("res://site/HouseLight.gd").add_room_lights(self)
 	if KEYS[location]=="Meridian":Day.garage(self)
 	if location!=0:return
 	# Surviving sodium work lights pick out columns on either side of the

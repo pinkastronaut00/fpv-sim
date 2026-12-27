@@ -478,6 +478,7 @@ func replay_hud(suite):
 	demo.closed=false
 	for index in sim.World.KEYS.size():
 		var key=sim.World.KEYS[index]
+		if not sim.map.has_guides(key):continue
 		sim.location=index
 		sim.site.location=index
 		sim.site.meta=sim.core.maps[key]
