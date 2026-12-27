@@ -1437,7 +1437,7 @@ func action(id:String):
 		return
 	match id:
 		"watch":
-			if page=="home":demo.from_hangar()
+			if page=="home" and map.has_guides(World.KEYS[location]):demo.from_hangar()
 			return
 		"quit":deck.shutdown.request(self)
 		"home","back":
