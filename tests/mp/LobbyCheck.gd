@@ -15,6 +15,13 @@ class TestRace extends Race:
 		super.open_lobby(host, test_port)
 
 
+class HudDeck extends Fixtures.MouseDeck:
+	var labels: Array[String] = []
+
+	func label(value, _x, _y, _px = 21, _color = Color.WHITE, _font = null, _align = 0, _limit = 0.0) -> void:
+		labels.append(str(value))
+
+
 class Sim extends Fixtures.MouseSim:
 	var pilot := {"input": "keys"}
 	var remote_fleet := Fleet.new()
@@ -149,6 +156,7 @@ func exercise(a: Sim, b: Sim) -> void:
 	for sim in [a, b]:
 		var avatar = sim.remote_fleet.get_peer(3 - sim.race.lobby.local_id)
 		check(avatar != null and avatar.visible and avatar.position.x == -sim.state.p.x, "remote pose")
+	check_finish_hints(a.race)
 	var now := Time.get_ticks_msec()
 	var snap := Snapshot.make(2, host.last_seq, host.last_stamp + 1, Vector3.ZERO)
 	snap.course_id = a.race.selected_course.id
@@ -178,6 +186,22 @@ func exercise(a: Sim, b: Sim) -> void:
 	waiting.open(true, a.race.selected_course, "freestyle5", a.remote_fleet, 0)
 	waiting.poll(Time.get_ticks_msec() + 31000)
 	check("timed out" in waiting.error, "silent lobby timeout")
+
+
+func check_finish_hints(race: Race) -> void:
+	var previous_state := race.loop.state
+	race.loop.state = Race.RaceLoop.State.FINISHED
+	var hud := HudDeck.new()
+	race.draw_hud(hud)
+	check(hud.labels.has("R to leave local race   ·   K for Race menu"), "local finish explains reset leaves the race")
+
+	var solo := Race.new()
+	solo.mode = "race"
+	solo.loop = race.loop
+	hud.labels.clear()
+	solo.draw_hud(hud)
+	check(hud.labels.has("R to race again   ·   K for Race menu"), "solo finish offers retry")
+	race.loop.state = previous_state
 
 
 func partner(sim: Sim, host: bool) -> void:

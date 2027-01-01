@@ -198,4 +198,5 @@ func draw_hud(ctrl, d) -> void:
 		var hdr := "NEW PERSONAL BEST!" if lp.is_new_pb else "RACE COMPLETE"
 		d.label(hdr, w * 0.5, fy + 44, 34, d.LIME, d.HEAD, 1)
 		d.label("TOTAL %s   ·   BEST LAP %s" % [RaceLoop.format_time_ms(lp.total_time_ms), RaceLoop.format_time_ms(lp.best_lap_ms)], w * 0.5, fy + 82, 18, d.WHITE, d.MONO, 1)
-		d.label("R to race again   ·   K for Race menu", w * 0.5, fy + 110, 16, d.MUTED, d.BODY, 1)
+		var reset_hint := "R to leave local race" if ctrl.lobby else "R to race again"
+		d.label(reset_hint + "   ·   K for Race menu", w * 0.5, fy + 110, 16, d.MUTED, d.BODY, 1)
