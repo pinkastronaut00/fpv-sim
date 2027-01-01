@@ -52,8 +52,8 @@ func _initialize():
 	expect(origin.build(core,false,2) and floor_at(0.),"starting floor")
 	origin.free()
 	for name in ["missing","short","meta","namespace","duplicate","marker","frame","empty","probe",
-			"unsupported","blocked","batch","indices","nonfinite","decoration","extra","truncated",
-			"normal","uv","color","rotor","wide","body","turned","lighting","texture"]:
+			"unsupported","raised","blocked","batch","indices","nonfinite","decoration","extra","truncated",
+			"normal","uv","color","rotor","wide","body","turned","inner_mirror","lighting","texture"]:
 		var changed=MissingTexture.new() if name=="texture" else FixtureSite.new()
 		var render=name in ["lighting","texture"]
 		changed.path=cases.path_join(("finish" if render else name)+".site")

@@ -352,7 +352,8 @@ func _pad_clear(core,pad:Array) -> bool:
 	# lift at the authored yaw. Include all catalogue arm lengths.
 	var origin=point(pad,2)
 	var lift=Vector3.UP*1.45
-	var floor_hit=core.probe_site(origin,origin+Vector3.DOWN*.12,0.)
+	var floor_end=origin+Vector3.DOWN*.12
+	var floor_hit=core.probe_site(origin,floor_end,0.)
 	if floor_hit<0:return false
 	var body=origin+Vector3.UP*.008
 	# Flight headings increase to the right. Positive Godot yaw turns left.
@@ -368,11 +369,20 @@ func _pad_clear(core,pad:Array) -> bool:
 	# props that support starts inside the pad, and the solver lifts the
 	# craft until it rests on it. Sweep from that settled height instead of
 	# from inside the pad surface. Props that already clear the pad keep the
-	# original sweep exactly.
-	var floor_y=origin.y-.12*floor_hit
+	# original sweep height.
+	var floor_y=lerpf(origin.y,floor_end.y,floor_hit)
+	# Reject obstacles above the authored floor. Use the same
+	# 72 mm launch offset and 0.1 mm tolerance as PadRest::beforeStep.
+	if origin.y-floor_y<.072-.0001:return false
 	var settled=maxf(0.,floor_y+.065+extra-origin.y)
 	var rise=Vector3.UP*settled
-	if core.probe_site(body-Vector3.UP*extra+rise,body+lift+rise,.073)>=0:return false
+	# Sum the offsets before converting to float32. On an elevated pad
+	# rounding down can put a settled sphere just inside its own floor.
+	var start=Vector3(origin.x,maxf(origin.y+.008-extra,floor_y+.073),origin.z)
+	if start.y<floor_y+.073:
+		const FLOAT32_EPSILON=1.1920928955078125e-7
+		start.y+=absf(start.y)*FLOAT32_EPSILON
+	if core.probe_site(start,body+lift+rise,.073)>=0:return false
 	for frame in Parts.options("frame"):
 		var arm=frame.wheelbase_m/sqrt(8.)
 		for dx in [-arm,arm]:

@@ -33,23 +33,27 @@ def fixture(kind):
         meta['tests'][0][-1] = True
     elif kind == 'unsupported':
         pad[3] = y + .7
+    elif kind == 'raised':
+        pad[3] -= .0064
     elif kind == 'blocked':
         pad[3] = y - .3
     elif kind == 'wide':
         pad[5] = 45
-    elif kind in ('turned', 'mirrored'):
+    elif kind in ('turned', 'mirrored', 'inner_mirror'):
         pad[5] = 22.5
     payload = json.dumps(meta).encode()
     points = [-2., y, -2., -2., y, 2., 2., y, 2., 2., y, -2.]
     if kind == 'nonfinite':
         points[3] = float('nan')
     indices = [0, 1, 2, 0, 2, 3]
-    if kind in ('rotor', 'wide', 'body', 'turned', 'mirrored'):
+    if kind in ('rotor', 'wide', 'body', 'turned', 'mirrored', 'inner_mirror'):
         # Beside the launch rather than directly above its centre. With 45°
-        # yaw the wide fixture interferes with the 235 mm frame alone.
-        x, z0, z1 = {'rotor': (.12, -.17, -.025), 'wide': (.18, -.02, .02),
-                     'body': (.07, -.002, .002), 'turned': (.125, -.052, -.038),
-                     'mirrored': (.125, .038, .052)}[kind]
+        # yaw the wide fixture reaches the 308 mm cruiser alone. The 7-inch
+        # sweep also reaches the old inner mirror, so place the yaw pair
+        # farther out to keep the positive clearance case meaningful.
+        x, z0, z1 = {'rotor': (.12, -.17, -.025), 'wide': (.23, -.02, .02),
+                     'body': (.07, -.002, .002), 'inner_mirror': (.125, .038, .052),
+                     'turned': (.19, -.064, -.05), 'mirrored': (.19, .05, .064)}[kind]
         points += [x, y, z0, x, y, z1, x, y+.21, z1, x, y+.21, z0]
         indices += [4, 5, 6, 4, 6, 7]
     if kind in ('indices', 'decoration'):
@@ -88,9 +92,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=work, prefix='site-swap-') as temp:
         folder = Path(temp)
         for name in ('start', 'finish', 'violet', 'short', 'meta', 'namespace', 'duplicate', 'marker', 'frame',
-                     'empty', 'probe', 'unsupported', 'blocked', 'batch', 'indices', 'nonfinite',
+                     'empty', 'probe', 'unsupported', 'raised', 'blocked', 'batch', 'indices', 'nonfinite',
                      'decoration', 'extra', 'truncated', 'normal', 'uv', 'color', 'rotor', 'wide', 'body',
-                     'turned', 'mirrored'):
+                     'turned', 'mirrored', 'inner_mirror'):
             (folder / (name + '.site')).write_bytes(fixture(name))
         env = dict(os.environ, KILN_SWAP_TESTS=temp, TEMP=temp, TMP=temp,
                    APPDATA=temp, LOCALAPPDATA=temp, HOME=temp, USERPROFILE=temp)
