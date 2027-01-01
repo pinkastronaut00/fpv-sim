@@ -21,14 +21,29 @@ class LightPackTest(unittest.TestCase):
     record = frame(encoded)
 
     def test_round_trip(self):
-        with patch.object(lightpack, "SIZES", (len(self.plane),) * 42):
-            stream = BytesIO(lightpack.PACKED + self.record * 42)
-            self.assertEqual(list(lightpack.unpack(stream)), [lightpack.RAW] + [self.plane] * 42)
+        for side in (512, 2048):
+            dims = pack("<III", side, 40, side * 4)
+            sizes = (len(self.plane),) * 42
+            with self.subTest(side=side), patch.object(lightpack, "_plane_sizes", return_value=sizes):
+                stream = BytesIO(b"KL03" + dims + self.record * 42)
+                self.assertEqual(list(lightpack.unpack(stream, side)), [b"KL02" + dims] + [self.plane] * 42)
+
+    def test_small_map_plane_dimensions(self):
+        sky = bytes(range(256)) * 1024
+        floor = sky * 16
+        dims = pack("<III", 512, 40, 2048)
+        data = b"KL03" + dims + frame(zlib.compress(sky)) * 40 + frame(zlib.compress(floor)) * 2
+        raw_planes = [b"KL02" + dims] + [sky] * 40 + [floor] * 2
+        self.assertEqual(list(lightpack.unpack(BytesIO(data), 512)), raw_planes)
 
     def test_layout(self):
-        with patch.object(lightpack, "SIZES", (len(self.plane),) * 2):
-            for data in (b"", lightpack.RAW, b"KL03" + bytes(12),
-                         lightpack.PACKED + self.record, lightpack.PACKED + self.record * 3):
+        dims = pack("<III", 2048, 40, 8192)
+        with patch.object(lightpack, "_plane_sizes", return_value=(len(self.plane),) * 2):
+            for data in (b"", b"KL02" + dims, b"KL03" + bytes(12),
+                         b"KL03" + pack("<III", 512, 40, 2048) + self.record * 2,
+                         b"KL03" + pack("<III", 2048, 41, 8192) + self.record * 2,
+                         b"KL03" + pack("<III", 2048, 40, 4096) + self.record * 2,
+                         b"KL03" + dims + self.record, b"KL03" + dims + self.record * 3):
                 with self.subTest(length=len(data)), self.assertRaises(ValueError):
                     list(lightpack.unpack(BytesIO(data)))
 

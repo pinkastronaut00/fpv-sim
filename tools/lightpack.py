@@ -1,11 +1,17 @@
-"""Lossless per-plane storage for the large Estuary R8 light bake."""
+"""Lossless per-plane storage for supported R8 light bakes."""
 from pathlib import Path
 import struct
 import zlib
 
-RAW = struct.pack('<4sIII', b'KL02', 2048, 40, 8192)
-PACKED = b'KL03' + RAW[4:]
-SIZES = (2048**2,) * 40 + (8192**2,) * 2
+
+def _header(magic, side):
+    if side not in (512, 2048):
+        raise ValueError('Unsupported light field dimensions')
+    return struct.pack('<4sIII', magic, side, 40, side * 4)
+
+
+def _plane_sizes(side):
+    return (side**2,) * 40 + ((side * 4)**2,) * 2
 
 
 def exact(stream, size):
@@ -29,25 +35,25 @@ def decode_plane(stream, size):
     return data
 
 
-def unpack(stream):
+def unpack(stream, side=2048):
     """Yield a KL02 header and 42 planes with a bounded inflate per plane."""
-    if exact(stream, 16) != PACKED:
-        raise ValueError('Expected a packed Estuary light field')
-    yield RAW
-    for size in SIZES:
+    if exact(stream, 16) != _header(b'KL03', side):
+        raise ValueError('Unexpected packed light field header')
+    yield _header(b'KL02', side)
+    for size in _plane_sizes(side):
         yield decode_plane(stream, size)
     if stream.read(1):
         raise ValueError('Unexpected data after the final light plane')
 
 
-def pack(source: Path, destination: Path):
+def pack(source: Path, destination: Path, side=2048):
     """Leave the development bake untouched. Only export a verified copy."""
     with source.open('rb') as src:
-        if exact(src, 16) != RAW:
-            raise ValueError('Unexpected Estuary light bake')
+        if exact(src, 16) != _header(b'KL02', side):
+            raise ValueError('Unexpected light bake header')
         with destination.open('xb') as dst:
-            dst.write(PACKED)
-            for size in SIZES:
+            dst.write(_header(b'KL03', side))
+            for size in _plane_sizes(side):
                 encoded = zlib.compress(exact(src, size), 6)
                 dst.write(struct.pack('<I', len(encoded)))
                 dst.write(encoded)
@@ -55,6 +61,6 @@ def pack(source: Path, destination: Path):
                 raise ValueError('Trailing bytes in the light bake')
         src.seek(0)
         with destination.open('rb') as packed:
-            for plane in unpack(packed):
+            for plane in unpack(packed, side):
                 if plane != exact(src, len(plane)):
                     raise ValueError('Light plane changed during export')

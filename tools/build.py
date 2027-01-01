@@ -15,6 +15,8 @@ SITE = ('Northbank-canopy.png', 'Northbank-ground.site') + tuple(
     name + suffix for name in LOCATIONS for suffix in ('.site', '-light.site'))
 GAME_TYPES = {'.gd','.gdshader','.gdextension','.godot','.tscn','.tres','.res','.ttf',
               '.jpg','.hdr','.png','.svg','.glb','.webp','.ogg','.wav','.json','.csv'}
+PACKED_LIGHT_SIDES = {'Estuary-light.site': 2048, 'Overpass-light.site': 512,
+                      'Glasshouse-light.site': 512, 'Hearth-light.site': 512}
 
 def checksum(path):
     h=hashlib.sha256()
@@ -59,9 +61,9 @@ def export_project(work,project,build_id,firmware):
     for name in (*SITE,'BuildInfo.gd','export_presets.cfg','bin/kiln.dll'):
         dst=clean/name
         dst.parent.mkdir(parents=True,exist_ok=True)
-        if name=='Estuary-light.site':
+        if name in PACKED_LIGHT_SIDES:
             from lightpack import pack
-            pack(project/name,dst)
+            pack(project/name,dst,PACKED_LIGHT_SIDES[name])
         else:
             shutil.copy2(project/name,dst)
     if firmware:

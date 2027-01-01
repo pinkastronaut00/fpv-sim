@@ -1,6 +1,7 @@
 """Whoop source and exported resource inventory, independent of Win64 templates."""
 from pathlib import Path
 import re
+import struct
 import sys
 from types import SimpleNamespace
 import tempfile
@@ -106,6 +107,18 @@ class WhoopPackageTest(unittest.TestCase):
 
         with patch.object(audit, "read_pack", return_value=pack):
             audit.check_pack(None, game)
+            for name, side in (("Estuary", 2048), ("Overpass", 512), ("Glasshouse", 512), ("Hearth", 512)):
+                light = name + "-light.site"
+                packed = struct.pack("<4sIII", b"KL03", side, 40, side * 4)
+                wrong_size = struct.pack("<4sIII", b"KL03", side, 40, side)
+                with self.subTest(packed=light), patch.dict(pack, {light: packed}):
+                    audit.check_pack(None, game)
+                with self.subTest(wrong_dimensions=light), patch.dict(pack, {light: wrong_size}):
+                    with self.assertRaisesRegex(ValueError, "Missing or invalid map data"):
+                        audit.check_pack(None, game)
+            with patch.dict(pack, {"Tideway-light.site": struct.pack("<4sIII", b"KL03", 512, 40, 2048)}):
+                with self.assertRaisesRegex(ValueError, "Missing or invalid map data"):
+                    audit.check_pack(None, game)
             for missing in list(pack):
                 if missing.endswith((".scn", ".remap", ".gdc")):
                     with self.subTest(missing=missing), patch.dict(pack):
