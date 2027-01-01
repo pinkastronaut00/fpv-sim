@@ -188,12 +188,14 @@ func _process(_delta):
 	var now := Time.get_ticks_usec()
 	var span := now-last
 	last = now
+	# A late radio poll can clear the arm state on the same stalled frame.
+	var overrun: bool = initialized and not sticks.paused and span > 100000 and sticks.armed and not demo
 	if initialized and use_radio:
 		var stamp := radio_clock if radio_clock >= 0 else Time.get_ticks_msec()
 		rx.sample_radio(stamp,not sticks.paused,sticks.ready)
 		if menu.visible:
 			menu.refresh()
-		if sticks.armed and not rx.radio_armed:
+		if sticks.armed and not rx.radio_armed and not overrun:
 			restart()
 			return
 		sticks.armed = rx.radio_armed
@@ -201,7 +203,7 @@ func _process(_delta):
 	if not initialized or sticks.paused:
 		hud.queue_redraw()
 		return
-	if span > 100000 and sticks.armed and not demo:
+	if overrun:
 		sticks.paused = true
 		restart()
 		if use_radio:

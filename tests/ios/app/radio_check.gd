@@ -22,10 +22,10 @@ func frame(raw: int, arm: bool, roll := 16576) -> PackedByteArray:
 	packet.encode_u16(10,TOP if arm else 0)
 	return packet
 
-func step(ms := 20):
+func step(ms := 20, frame_ms := 20):
 	host.radio_clock += ms
-	host.last = Time.get_ticks_usec()-20000
-	host._process(.02)
+	host.last = Time.get_ticks_usec()-frame_ms*1000
+	host._process(frame_ms*.001)
 
 func send(raw: int, arm: bool, count := 1, roll := 16576):
 	for i in count:
@@ -122,6 +122,17 @@ func run(scene) -> bool:
 	send(LOW,false,22)
 	send(LOW,true,12)
 	expect(host.status.begins_with("ARMED"),"deliberate rearm")
+	# A long frame can expire the radio and trip the flight overrun together.
+	step(300,300)
+	expect(host.menu.visible and host.sticks.paused and not host.sticks.armed and host.elapsed == 0,"expired radio stall returns to paused menu")
+	send(LOW,false,32)
+	send(LOW,true)
+	expect(host.menu.visible and not host.sticks.armed,"radio stall requires FLY before a fresh arm edge")
+	send(LOW,false,22)
+	host.begin_radio()
+	send(LOW,false,36)
+	send(LOW,true,10)
+	expect(host.status.begins_with("ARMED"),"explicit FLY and fresh switch edge after stall")
 	send(LOW,false)
 	expect(not host.sticks.armed,"switch disarm")
 	tx.close()
