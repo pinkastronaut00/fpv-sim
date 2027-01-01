@@ -277,6 +277,8 @@ def read_pack(path, inputs=None):
 
 EXTRA_SITES = {name + suffix: magic for name in ("Tideway", "Mesa", "Meridian", "Violet", "Estuary", "Overpass", "Glasshouse", "Hearth")
                for suffix, magic in ((".site", b"KFP3"), ("-light.site", b"KL02"))}
+PACKED_LIGHT_SIDES = {"Estuary-light.site": 2048, "Overpass-light.site": 512,
+                      "Glasshouse-light.site": 512, "Hearth-light.site": 512}
 
 
 def check_pack(path, game, inputs=None):
@@ -288,9 +290,10 @@ def check_pack(path, game, inputs=None):
         expected = {"project.binary", ".godot/extension_list.cfg", ".godot/global_script_class_cache.cfg",
                     ".godot/uid_cache.bin", "Northbank.site", "Northbank-ground.site", "Northbank-light.site"}
         for name, magic in EXTRA_SITES.items():
-            if name == "Estuary-light.site":
-                # Legacy raw bakes and the plane-packed 4 km export have distinct layouts.
-                magic = (b"KL02", struct.pack("<4sIII", b"KL03", 2048, 40, 8192))
+            if name in PACKED_LIGHT_SIDES:
+                # Keep accepting raw bakes and check each packed field's exact layout.
+                side = PACKED_LIGHT_SIDES[name]
+                magic = (magic, struct.pack("<4sIII", b"KL03", side, 40, side * 4))
             require(pack.get(name, b"").startswith(magic), f"Missing or invalid map data {name}")
         expected.update(EXTRA_SITES)
         for name in set(game) | {"Northbank-canopy.png"}:

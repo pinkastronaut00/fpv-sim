@@ -7,6 +7,7 @@ const Day=preload("res://site/Day.gd")
 # Only these packaged names can be selected, including from saved pad IDs.
 const KEYS=["Northbank","Tideway","Mesa","Meridian","Violet","Estuary","Overpass","Glasshouse","Hearth"]
 const NAMES=["Northbank Works","Tideway Docks","Red Mesa","Meridian Plaza","Violet City","Estuary Quays","Overpass","Glasshouse","Hearth House"]
+const PACKED_LIGHT_SITES=["Estuary","Overpass","Glasshouse","Hearth"]
 
 static func map_width(index:int) -> float:
 	if KEYS[index]=="Estuary":return 4000.
@@ -105,7 +106,7 @@ func read_lighting():
 	var f=FileAccess.open("res://%s-light.site"%KEYS[location],FileAccess.READ)
 	if not f or f.get_length()<16:return false
 	var magic=f.get_buffer(4).get_string_from_ascii()
-	var packed=magic=="KL03" and KEYS[location]=="Estuary"
+	var packed=magic=="KL03" and KEYS[location] in PACKED_LIGHT_SITES
 	if not packed and magic!="KL02":return false
 	var n=f.get_32()
 	var count=f.get_32()
