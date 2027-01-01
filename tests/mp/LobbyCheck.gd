@@ -140,7 +140,7 @@ func exercise(a: Sim, b: Sim) -> void:
 				var craft = sim.remote_fleet.get_peer(3 - sim.race.lobby.local_id)
 				check(craft != null and not craft.visible and craft.buffer_size() == 0, "avatar prepared before first packet")
 		frame += 1
-		if a.race.loop.race_elapsed_ms > 120:
+		if a.race.loop.race_elapsed_ms > 120 and b.race.loop.race_elapsed_ms > 120:
 			break
 		await process_frame
 	check(a.launched and b.launched, "both preflights")
@@ -151,7 +151,16 @@ func exercise(a: Sim, b: Sim) -> void:
 	var guest: Lobby = b.race.lobby
 	check(host.start_ms > 0 and absi(host.start_ms - guest.start_ms) <= 10, "shared GO")
 	check(a.race.loop.race_elapsed_ms > 0 and b.race.loop.race_elapsed_ms > 0, "racing")
-	check(absf(a.race.loop.race_elapsed_ms - b.race.loop.race_elapsed_ms) < 60, "unequal FPS")
+	# After pumping at unequal rates, compare each clock with GO in the same
+	# measured interval. The guest's previous sample can be a frame older.
+	var sample_start := Time.get_ticks_msec()
+	pump(a)
+	pump(b)
+	var sample_end := Time.get_ticks_msec()
+	var host_sample := host.start_ms + roundi(a.race.loop.race_elapsed_ms)
+	var guest_sample := guest.start_ms + roundi(b.race.loop.race_elapsed_ms)
+	check(mini(host_sample, guest_sample) >= sample_start and maxi(host_sample, guest_sample) <= sample_end,
+		"unequal FPS clocks track shared GO")
 	check(host.last_seq >= 25 and guest.last_seq >= 25, "bidirectional snapshots")
 	for sim in [a, b]:
 		var avatar = sim.remote_fleet.get_peer(3 - sim.race.lobby.local_id)
