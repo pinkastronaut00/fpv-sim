@@ -71,11 +71,8 @@ func click(sim: Sim, id: String) -> void:
 
 func dispose(sim: Sim) -> void:
 	sim.race.end_session()
-	sim.race.sim = null
-	sim.deck.sim = null
 	sim.remote_fleet.free()
-	sim.shade.free()
-	sim.glyphs.free()
+	sim.dispose()
 
 
 func pump(sim: Sim) -> void:

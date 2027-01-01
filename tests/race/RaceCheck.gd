@@ -902,6 +902,13 @@ class MouseSim extends RefCounted:
 	func pause_flight() -> void:
 		page = "pause"
 
+	func dispose() -> void:
+		# The controller and deck point back to this RefCounted fixture.
+		race = null
+		deck = null
+		shade.free()
+		glyphs.free()
+
 
 func _mouse_motion(pos: Vector2) -> InputEventMouseMotion:
 	var ev := InputEventMouseMotion.new()
@@ -995,8 +1002,7 @@ func _test_race_menu_mouse() -> void:
 	ctrl.input(esc)
 	check(ctrl.panel == "", "Escape still closes the race menu after the mouse fix")
 
-	sim.shade.free()
-	sim.glyphs.free()
+	sim.dispose()
 
 
 func _test_course_paging() -> void:
@@ -1037,8 +1043,7 @@ func _test_course_paging() -> void:
 	check(deck.center_of("race/page/next").x < 0, "last page has no next action")
 	check(_click_race(ctrl, deck, "race/page/prev") and ctrl.course_page == 1,
 		"previous returns to second page")
-	sim.shade.free()
-	sim.glyphs.free()
+	sim.dispose()
 
 
 func _test_stock_export_identity() -> void:
@@ -1108,8 +1113,7 @@ func _test_export_page_reopen() -> void:
 		Course.delete_custom(exported_id)
 	for id in ids:
 		Course.delete_custom(id)
-	sim.shade.free()
-	sim.glyphs.free()
+	sim.dispose()
 
 
 func _initialize() -> void:
