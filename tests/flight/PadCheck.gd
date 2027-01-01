@@ -21,6 +21,7 @@ func spec(i):
 # Use the actual reset, launch, input, flight and replay paths. Keep the
 # scene off the tree so no window, radio scan or renderer is started.
 class Visual:
+	var shutdown = preload("res://CloseGuard.gd").new()
 	var texture
 	func refresh(_spec, _accent): pass
 	func reset(_game): pass
@@ -248,7 +249,7 @@ func _initialize():
 		inspect_site(g)
 		g.site.free()
 	g.core.controller("close", "", 0)
-	verify(pad_cases == 156 and demos == 17, "coverage")
+	verify(pad_cases == 51 * SETS.size() and demos == 17, "coverage")
 	exclusions(g.core)
 	g.free()
 	print("PAD_CHECK ", "PASS" if errors == 0 else "FAIL", " checks ", checks, " errors ", errors, " starts ", pad_cases, " lines ", demos)
